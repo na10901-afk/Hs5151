@@ -160,10 +160,6 @@
     <section id="kpiStrip" class="flex sm:grid sm:grid-cols-3 lg:grid-cols-5 gap-2.5 overflow-x-auto no-scrollbar pb-0.5"></section>
 
     <!-- View 1: Vehicle Cards -->
-    <section id="view-voicereg" class="hidden space-y-3.5">
-      <div id="voiceRegContainer" class="space-y-3.5"></div>
-    </section>
-
     <section id="view-cards" class="space-y-3.5">
       <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs space-y-2.5 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-3">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="filterPills"></div>
@@ -235,12 +231,7 @@
 
   <!-- Native-Style Bottom App Navigation Bar -->
   <nav aria-label="앱 하단 메뉴" class="bottom-nav fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
-    <div class="max-w-3xl mx-auto grid grid-cols-6 gap-1 px-2 pt-1.5">
-      <button data-tab="voicereg" class="nav-tab flex flex-col items-center justify-center py-1 rounded-xl transition cursor-pointer text-slate-500 hover:text-slate-800">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4"/></svg>
-        <span class="text-[11px] font-semibold mt-0.5">스마트등록</span>
-      </button>
-
+    <div class="max-w-3xl mx-auto grid grid-cols-5 gap-1 px-2 pt-1.5">
       <button data-tab="cards" class="nav-tab flex flex-col items-center justify-center py-1 rounded-xl transition cursor-pointer text-blue-600">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>
         <span class="text-[11px] font-bold mt-0.5">차량현황</span>
@@ -939,153 +930,6 @@
     }
 
 
-
-    // 스마트등록: 말로 대차차량과 손님 차량번호를 말하면 알아듣고 등록
-    let voiceLoanerId = '';
-    let voiceCustomerPlate = '';
-    let voiceTranscript = '';
-    let voiceListening = false;
-    let voiceRecognition = null;
-
-    function normalizeSpeech(text) {
-      let s = String(text || '');
-      const digitWords = { '공':'0','영':'0','일':'1','이':'2','삼':'3','사':'4','오':'5','육':'6','칠':'7','팔':'8','구':'9' };
-      s = s.replace(/[공영일이삼사오육칠팔구](?=[공영일이삼사오육칠팔구\s]*[가-힣]?\s*[공영일이삼사오육칠팔구\d]{4})/g, (m) => digitWords[m] || m);
-      return s;
-    }
-
-    function platesFromSpeech(text) {
-      const s = normalizeSpeech(text).replace(/[\s\-]/g, '');
-      const found = [];
-      const re = /\d{2,3}[가-힣]\d{4}/g;
-      let m;
-      while ((m = re.exec(s)) !== null) found.push(m[0]);
-      return found;
-    }
-
-    function loanerFromSpeech(text, plates) {
-      for (const plate of plates) {
-        const digits = plate.replace(/\D/g, '');
-        const car = state.vehicles.find(v => v.plate.replace(/[\s\-]/g, '') === plate)
-          || state.vehicles.find(v => v.plate.replace(/\D/g, '') === digits);
-        if (car) return car;
-      }
-      const s = String(text || '').replace(/\s/g, '');
-      const byName = state.vehicles.filter(v => s.includes(v.name.replace(/\s/g, '')));
-      if (byName.length === 1) return byName[0];
-      const digitGroups = s.match(/\d{4}/g) || [];
-      for (const g of digitGroups) {
-        const car = state.vehicles.find(v => v.plate.replace(/\D/g, '').endsWith(g));
-        if (car) return car;
-      }
-      return null;
-    }
-
-    function voiceParse(text) {
-      voiceTranscript = text;
-      const plates = platesFromSpeech(text);
-      const loaner = loanerFromSpeech(text, plates);
-      if (loaner) voiceLoanerId = loaner.id;
-      const customer = plates.find(pl => !loaner || pl.replace(/\D/g, '') !== loaner.plate.replace(/\D/g, ''));
-      if (customer) voiceCustomerPlate = customer;
-      renderVoiceReg();
-    }
-
-    function renderVoiceReg() {
-      const box = document.getElementById('voiceRegContainer');
-      if (!box) return;
-      const loaner = state.vehicles.find(v => v.id === voiceLoanerId);
-      box.innerHTML = `
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-xs">
-          <h3 class="text-base font-extrabold text-slate-900">스마트등록</h3>
-          <p class="text-xs text-slate-500">마이크를 누르고 이렇게 말해보세요. "모닝 손님 차량번호 154너2790" 또는 "43머8941 대차, 손님 154너2790"</p>
-          <button type="button" onclick="voiceToggleListen()" class="flex items-center justify-center w-full px-4 py-4 rounded-2xl text-base font-extrabold ${voiceListening ? 'bg-rose-600' : 'bg-blue-600'} text-white cursor-pointer transition">
-            ${voiceListening ? '듣는 중... 눌러서 멈추기' : '마이크 켜고 말하기'}
-          </button>
-          ${voiceTranscript ? `<p class="text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">들은 말: ${escapeHtml(voiceTranscript)}</p>` : ''}
-          <div class="grid grid-cols-1 gap-2 text-sm">
-            <div class="flex justify-between bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-              <span class="font-semibold text-slate-500">대차 차량</span>
-              <span class="font-bold text-slate-900">${loaner ? escapeHtml(loaner.name + ' ' + loaner.plate) : '아직 못 알아들었어요'}</span>
-            </div>
-            <div class="flex justify-between bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-              <span class="font-semibold text-slate-500">고객명 (손님 차량번호)</span>
-              <span class="font-bold text-slate-900">${voiceCustomerPlate ? escapeHtml(voiceCustomerPlate) : '아직 못 알아들었어요'}</span>
-            </div>
-          </div>
-          <div class="flex gap-2">
-            <input id="voiceTextInput" type="text" placeholder="말 대신 글로 적어도 돼요" class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-xl" />
-            <button type="button" onclick="voiceParse(document.getElementById('voiceTextInput').value)" class="px-3 py-2 rounded-xl text-sm font-bold bg-slate-900 text-white cursor-pointer">알아듣기</button>
-          </div>
-          <button type="button" onclick="voiceRegister()" ${loaner && voiceCustomerPlate ? '' : 'disabled'} class="flex items-center justify-center w-full px-4 py-3.5 rounded-2xl text-base font-extrabold ${loaner && voiceCustomerPlate ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-400'} cursor-pointer transition">이대로 대차출고 등록</button>
-          <button type="button" onclick="voiceReset()" class="text-xs font-semibold text-slate-500 underline cursor-pointer">처음부터 다시</button>
-        </div>`;
-    }
-
-    function voiceReset() {
-      voiceLoanerId = '';
-      voiceCustomerPlate = '';
-      voiceTranscript = '';
-      renderVoiceReg();
-    }
-
-    function voiceRegister() {
-      const car = state.vehicles.find(v => v.id === voiceLoanerId);
-      if (!car || !voiceCustomerPlate) return;
-      car.status = 'lent_out';
-      car.customerName = voiceCustomerPlate;
-      car.customerPhone = '';
-      car.sinceTime = getNowLocalInput();
-      car.expectedReturn = addDays(TODAY_STR, 1) + 'T18:00';
-      car.reserved = false;
-      if (lastKnownAddress) car.locationNote = lastKnownAddress;
-      state.timeline.unshift({
-        id: 'tl-' + Date.now(),
-        vehicleId: car.id,
-        type: 'lent_out',
-        timestamp: car.sinceTime,
-        location: car.locationNote || '',
-        customer: voiceCustomerPlate,
-        staff: state.currentStaff,
-        note: '스마트등록'
-      });
-      saveState();
-      refreshCurrentAddress((addr) => {
-        if (addr && car.locationNote !== addr) { car.locationNote = addr; saveState(); }
-      });
-      showToast(car.name + ' ' + car.plate + ' → 고객명 ' + voiceCustomerPlate + ' 등록됐어요.');
-      voiceReset();
-      switchTab('cards');
-    }
-
-    function voiceToggleListen() {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        showToast('이 브라우저는 음성 인식을 지원하지 않아요. 글로 적어주세요.');
-        return;
-      }
-      if (voiceListening && voiceRecognition) {
-        voiceRecognition.stop();
-        return;
-      }
-      voiceRecognition = new SR();
-      voiceRecognition.lang = 'ko-KR';
-      voiceRecognition.interimResults = true;
-      voiceRecognition.continuous = false;
-      voiceRecognition.onstart = () => { voiceListening = true; renderVoiceReg(); };
-      voiceRecognition.onend = () => { voiceListening = false; renderVoiceReg(); };
-      voiceRecognition.onerror = () => {
-        voiceListening = false;
-        showToast('잘 못 들었어요. 마이크 권한을 확인하고 다시 말해주세요.');
-        renderVoiceReg();
-      };
-      voiceRecognition.onresult = (event) => {
-        let text = '';
-        for (const result of event.results) text += result[0].transcript;
-        voiceParse(text);
-      };
-      voiceRecognition.start();
-    }
 
     function isAutoPollEnabled() {
       try {
@@ -2047,7 +1891,7 @@ function doPost(e) {
         btn.classList.toggle('text-blue-600', isCurrent);
         btn.classList.toggle('text-slate-500', !isCurrent);
       });
-      ['voicereg', 'cards', 'zones', 'consumables', 'timeline', 'share'].forEach(v => {
+      ['cards', 'zones', 'consumables', 'timeline', 'share'].forEach(v => {
         document.getElementById('view-' + v).classList.toggle('hidden', v !== tab);
       });
       const kpiStrip = document.getElementById('kpiStrip');
@@ -2060,7 +1904,6 @@ function doPost(e) {
       renderStaffSelect();
       renderKPIs();
       renderFilterPills();
-      if (activeTab === 'voicereg') renderVoiceReg();
       if (activeTab === 'cards') renderCards();
       if (activeTab === 'zones') renderZones();
       if (activeTab === 'consumables') renderConsumables();
