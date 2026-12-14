@@ -1025,8 +1025,8 @@
           const cw = Math.floor(sw * 0.9);
           const ch = Math.floor(sh * 0.55);
           const canvas = document.createElement('canvas');
-          canvas.width = 1400;
-          canvas.height = Math.max(1, Math.floor(1400 * ch / cw));
+          canvas.width = 1100;
+          canvas.height = Math.max(1, Math.floor(1100 * ch / cw));
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, Math.floor((sw - cw) / 2), Math.floor((sh - ch) / 2), cw, ch, 0, 0, canvas.width, canvas.height);
           canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', 0.92);
@@ -1051,10 +1051,9 @@
     }
 
     async function ocrPlateCandidates(file) {
-      const candidates = [];
-      for (const engine of ['2', '1']) {
+      const cropped = await cropCenterBand(file);
+      const run = async (engine) => {
         try {
-          const cropped = await cropCenterBand(file);
           const form = new FormData();
           form.append('file', cropped, 'plate.jpg');
           form.append('apikey', 'helloworld');
@@ -1064,10 +1063,13 @@
           const res = await fetch('https://api.ocr.space/parse/image', { method: 'POST', body: form });
           const data = await res.json();
           const parsed = data && data.ParsedResults && data.ParsedResults[0];
-          const plate = extractPlate(parsed ? (parsed.ParsedText || '') : '');
-          if (plate && !candidates.includes(plate)) candidates.push(plate);
-        } catch (e) {}
-      }
+          return extractPlate(parsed ? (parsed.ParsedText || '') : '');
+        } catch (e) { return ''; }
+      };
+      const results = await Promise.all([run('2'), run('1')]);
+      const candidates = [];
+      results.forEach(plate => { if (plate && !candidates.includes(plate)) candidates.push(plate); });
+      candidates.agreed = results[0] && results[0] === results[1];
       return candidates;
     }
 
@@ -1141,7 +1143,7 @@
         const status = document.getElementById('smartScanStatus');
         if (status) status.textContent = '번호판이 화면 가로를 꽉 채우게 가까이 갖다대세요.';
         loadTesseract().catch(() => {});
-        smartScanTimer = setInterval(smartScanFrame, 2500);
+        smartScanTimer = setInterval(smartScanFrame, 1800);
       } catch (err) {
         smartMessage = '카메라를 켤 수 없어요. 카메라 권한을 허용해주세요.';
         renderSmartCam();
@@ -1172,7 +1174,9 @@
         const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.9));
         if (!blob) return;
         const candidates = await ocrPlateCandidates(blob);
-        if (candidates.length && !smartCandidates.length) {
+        if (candidates.agreed && !smartCandidates.length) {
+          smartConfirmPlate(candidates[0]);
+        } else if (candidates.length && !smartCandidates.length) {
           smartCandidates = candidates;
           smartMessage = '';
           renderSmartCam();
@@ -1190,7 +1194,7 @@
         video.classList.remove('hidden');
         const startBtn = document.getElementById('smartCamStartBtn');
         if (startBtn) startBtn.classList.add('hidden');
-        if (!smartScanTimer) smartScanTimer = setInterval(smartScanFrame, 2500);
+        if (!smartScanTimer) smartScanTimer = setInterval(smartScanFrame, 1800);
       }
     }
 
@@ -1334,7 +1338,9 @@
       showToast('번호판을 읽는 중이에요...');
       try {
         const candidates = await ocrPlateCandidates(file);
-        if (candidates.length) {
+        if (candidates.agreed) {
+          smartConfirmPlate(candidates[0]);
+        } else if (candidates.length) {
           smartCandidates = candidates;
           smartMessage = '';
           renderSmartCam();
