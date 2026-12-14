@@ -308,7 +308,8 @@
       { key: 'tires', label: '타이어 점검/교체', cycleDays: 365 },
       { key: 'brakePad', label: '브레이크 패드', cycleDays: 365 },
       { key: 'wiperFilter', label: '와이퍼·에어컨필터', cycleDays: 180 },
-      { key: 'inspection', label: '정기검사', cycleDays: 730 }
+      { key: 'inspection', label: '정기검사', cycleDays: 730 },
+      { key: 'insurance', label: '보험 만기', cycleDays: 365 }
     ];
 
     const STORAGE_KEY = 'repair_shop_loaner_fleet_v1';
@@ -1414,7 +1415,7 @@
                           <span class="text-[11px] font-bold text-slate-700 truncate">${ct.label}</span>
                           <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${st.cls}">${st.label}</span>
                         </div>
-                        <span class="text-[10px] text-slate-400">예정: ${escapeHtml(item.nextDate || '-')}</span>
+                        <span class="text-[10px] text-slate-400">${ct.key === 'insurance' ? '만기' : '예정'}: ${escapeHtml(item.nextDate || '-')}${ct.key === 'insurance' && item.insurer ? ' · ' + escapeHtml(item.insurer) : ''}</span>
                       </div>
                     `;
                   }).join('')}
@@ -1455,7 +1456,7 @@
                         <td class="py-3 px-3">
                           <div class="space-y-1">
                             <span class="inline-block px-2 py-0.5 rounded border text-[11px] font-semibold ${st.cls}">${st.label}</span>
-                            <div class="text-[11px] text-slate-500">예정: ${escapeHtml(item.nextDate || '-')}</div>
+                            <div class="text-[11px] text-slate-500">${ct.key === 'insurance' ? '만기' : '예정'}: ${escapeHtml(item.nextDate || '-')}${ct.key === 'insurance' && item.insurer ? ' · ' + escapeHtml(item.insurer) : ''}</div>
                           </div>
                         </td>
                       `;
@@ -2075,7 +2076,7 @@ function doPost(e) {
           <div class="space-y-2.5">
             <h4 class="text-xs font-bold text-slate-700">소모품 교체/점검 날짜 관리</h4>
             ${CONSUMABLE_TYPES.map(ct => {
-              const item = car.consumables?.[ct.key] || { lastDate: TODAY_STR, nextDate: addDays(TODAY_STR, ct.cycleDays) };
+              const item = car.consumables?.[ct.key] || (ct.key === 'insurance' ? { insurer: '', lastDate: '', nextDate: '' } : { lastDate: TODAY_STR, nextDate: addDays(TODAY_STR, ct.cycleDays) });
               const st = getConsumableStatus(item.nextDate);
               return `
                 <div class="p-3 rounded-xl border border-slate-200 bg-white space-y-2">
@@ -2083,19 +2084,24 @@ function doPost(e) {
                     <span class="text-xs font-bold text-slate-900">${ct.label}</span>
                     <div class="flex items-center gap-2">
                       <span class="px-2 py-0.5 rounded text-[11px] font-semibold border ${st.cls}">${st.label}</span>
-                      <button type="button" onclick="markConsumableDone('${car.id}', '${ct.key}', ${ct.cycleDays})" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-bold hover:bg-blue-700 cursor-pointer">오늘 교체완료</button>
+                      <button type="button" onclick="markConsumableDone('${car.id}', '${ct.key}', ${ct.cycleDays})" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-bold hover:bg-blue-700 cursor-pointer">${ct.key === 'insurance' ? '오늘 가입/갱신' : '오늘 교체완료'}</button>
                     </div>
                   </div>
                   <div class="grid grid-cols-2 gap-2 text-xs">
                     <div>
-                      <span class="text-[11px] text-slate-500">최근 교체/점검일</span>
+                      <span class="text-[11px] text-slate-500">${ct.key === 'insurance' ? '보험 가입일' : '최근 교체/점검일'}</span>
                       <input type="date" value="${item.lastDate || ''}" onchange="updateConsumableDate('${car.id}', '${ct.key}', 'lastDate', this.value)" class="w-full mt-0.5 px-2 py-1.5 border border-slate-200 rounded-lg text-xs" />
                     </div>
                     <div>
-                      <span class="text-[11px] text-slate-500">다음 예정일</span>
+                      <span class="text-[11px] text-slate-500">${ct.key === 'insurance' ? '보험 만기일' : '다음 예정일'}</span>
                       <input type="date" value="${item.nextDate || ''}" onchange="updateConsumableDate('${car.id}', '${ct.key}', 'nextDate', this.value)" class="w-full mt-0.5 px-2 py-1.5 border border-slate-200 rounded-lg text-xs" />
                     </div>
                   </div>
+                  ${ct.key === 'insurance' ? `
+                  <div class="text-xs">
+                    <span class="text-[11px] text-slate-500">가입 보험사</span>
+                    <input type="text" value="${escapeHtml(item.insurer || '')}" placeholder="예: 삼성화재, 현대해상, DB손해보험" onchange="updateConsumableDate('${car.id}', 'insurance', 'insurer', this.value)" class="w-full mt-0.5 px-2 py-1.5 border border-slate-200 rounded-lg text-xs" />
+                  </div>` : ''}
                 </div>
               `;
             }).join('')}
@@ -2186,6 +2192,7 @@ function doPost(e) {
       if (!car) return;
       if (!car.consumables) car.consumables = {};
       car.consumables[key] = {
+        ...(car.consumables[key] || {}),
         lastDate: TODAY_STR,
         nextDate: addDays(TODAY_STR, cycleDays)
       };
@@ -2214,7 +2221,7 @@ function doPost(e) {
       car.consumables[key][field] = val;
       saveState();
       renderAll();
-      showToast('소모품 날짜가 수정되었습니다.');
+      showToast('소모품·보험 정보가 수정되었습니다.');
     }
 
     document.getElementById('openAddCarBtn').addEventListener('click', () => {
@@ -2299,7 +2306,8 @@ function doPost(e) {
             tires: { lastDate: TODAY_STR, nextDate: addDays(TODAY_STR, 365) },
             brakePad: { lastDate: TODAY_STR, nextDate: addDays(TODAY_STR, 365) },
             wiperFilter: { lastDate: TODAY_STR, nextDate: addDays(TODAY_STR, 180) },
-            inspection: { lastDate: TODAY_STR, nextDate: addDays(TODAY_STR, 730) }
+            inspection: { lastDate: TODAY_STR, nextDate: addDays(TODAY_STR, 730) },
+            insurance: { insurer: '', lastDate: '', nextDate: '' }
           }
         };
         state.vehicles.push(newCar);
