@@ -1019,6 +1019,11 @@
         const parsed = await res.json();
         if (parsed && parsed.error) throw new Error(parsed.error);
         if (parsed && Array.isArray(parsed.vehicles) && parsed.vehicles.length > 0) {
+          if (state.updatedAt && (!parsed.updatedAt || parsed.updatedAt < state.updatedAt)) {
+            if (txt) txt.textContent = '동기화됨';
+            syncToSheet(true);
+            return true;
+          }
           const backdrop = document.getElementById('modalBackdrop');
           const modalOpen = backdrop && !backdrop.classList.contains('hidden');
           if (modalOpen || (silent && Date.now() - lastLocalSaveAt < 8000)) {
@@ -1052,6 +1057,7 @@
 
     function saveState() {
       lastLocalSaveAt = Date.now();
+      if (sheetSyncReady) state.updatedAt = Date.now();
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
