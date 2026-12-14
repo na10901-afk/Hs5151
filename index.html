@@ -1225,6 +1225,17 @@
       });
     }
 
+    function toggleReserved(carId, checked) {
+      const car = state.vehicles.find(v => v.id === carId);
+      if (!car) return;
+      car.reserved = !!checked;
+      car.updatedBy = state.currentStaff;
+      state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: car.id, type: 'service', timestamp: getNowLocalInput(), location: car.locationNote || '공장 내', customer: '', staff: state.currentStaff, note: checked ? '예약 표시' : '예약 해제' });
+      saveState();
+      renderAll();
+      showToast(checked ? '예약으로 표시했습니다.' : '예약을 해제했습니다.');
+    }
+
     function renderCards() {
       const list = getFilteredVehicles();
       const grid = document.getElementById('cardsGrid');
@@ -1281,6 +1292,10 @@
                 <span>입고시각: ${formatDateTimeShort(car.sinceTime)}</span>
                 <span>담당: ${escapeHtml(car.updatedBy || '-')}</span>
               </div>
+              <label class="flex items-center gap-2 pt-1 cursor-pointer select-none">
+                <input type="checkbox" ${car.reserved ? 'checked' : ''} onchange="toggleReserved('${car.id}', this.checked)" class="w-4 h-4 accent-red-600 cursor-pointer" />
+                <span class="font-bold ${car.reserved ? 'text-red-600' : 'text-emerald-900'}">예약</span>
+              </label>
             </div>
           `;
         }
@@ -1307,6 +1322,7 @@
               <div class="absolute top-2.5 right-2.5 flex items-center gap-1.5">
                 ${alertPill}
               </div>
+              ${car.reserved ? `<div class="absolute top-10 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-red-600 text-white text-sm font-extrabold shadow-lg border-2 border-white tracking-widest">예약</div>` : ''}
               <div class="absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2 text-white">
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5 flex-wrap">
