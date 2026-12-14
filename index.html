@@ -1050,6 +1050,27 @@
       return parsed ? (parsed.ParsedText || '') : '';
     }
 
+    async function ocrPlateCandidates(file) {
+      const candidates = [];
+      for (const engine of ['2', '1']) {
+        try {
+          const cropped = await cropCenterBand(file);
+          const form = new FormData();
+          form.append('file', cropped, 'plate.jpg');
+          form.append('apikey', 'helloworld');
+          form.append('language', 'kor');
+          form.append('scale', 'true');
+          form.append('OCREngine', engine);
+          const res = await fetch('https://api.ocr.space/parse/image', { method: 'POST', body: form });
+          const data = await res.json();
+          const parsed = data && data.ParsedResults && data.ParsedResults[0];
+          const plate = extractPlate(parsed ? (parsed.ParsedText || '') : '');
+          if (plate && !candidates.includes(plate)) candidates.push(plate);
+        } catch (e) {}
+      }
+      return candidates;
+    }
+
     async function ocrPhotoText(file) {
       try {
         const text = await ocrViaApi(file);
@@ -1097,6 +1118,7 @@
     let smartStep = 1;
     let smartLoanerId = '';
     let smartMessage = '';
+    let smartCandidates = [];
 
 
     // Live camera scanning: point at plate, auto-recognize without taking a photo
@@ -1149,18 +1171,11 @@
         ctx.drawImage(video, Math.floor((video.videoWidth - cw) / 2), Math.floor((video.videoHeight - ch) / 2), cw, ch, 0, 0, cw, ch);
         const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.9));
         if (!blob) return;
-        const text = await ocrPhotoText(blob);
-        const plate = extractPlate(text);
-        if (plate) {
-          const beforeStep = smartStep;
-          smartApplyPlate(plate);
-          if (smartStep === 3) {
-            smartStopCamera();
-          } else if (smartStep !== beforeStep) {
-            const status = document.getElementById('smartScanStatus');
-            if (status) status.textContent = '읽었어요. 이제 고객 차량 번호판에 갖다대세요.';
-            smartStartCameraKeep();
-          }
+        const candidates = await ocrPlateCandidates(blob);
+        if (candidates.length && !smartCandidates.length) {
+          smartCandidates = candidates;
+          smartMessage = '';
+          renderSmartCam();
         }
       } catch (e) {
       } finally {
@@ -1184,6 +1199,7 @@
       smartStep = 1;
       smartLoanerId = '';
       smartMessage = '';
+      smartCandidates = [];
       renderSmartCam();
     }
 
@@ -1227,6 +1243,12 @@
           <p class="text-sm font-bold text-emerald-700">${escapeHtml(smartMessage)}</p>
           <button type="button" onclick="smartReset()" class="flex items-center justify-center w-full px-4 py-3 rounded-2xl text-sm font-extrabold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer transition">다음 대차 등록하기</button>
           <button type="button" onclick="switchTab('cards')" class="text-xs font-semibold text-slate-500 underline cursor-pointer">차량현황에서 확인하기</button>`;
+      }
+      if (smartCandidates.length && smartStep !== 3) {
+        body = `
+          <p class="text-sm text-slate-600">${smartStep === 1 ? '대차 차량' : '고객 차량'} 번호를 이렇게 읽었어요. 맞나요?</p>
+          ${smartCandidates.map(c => `<button type="button" onclick="smartConfirmPlate('${c}')" class="flex items-center justify-center w-full px-4 py-4 rounded-2xl text-xl font-extrabold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer transition">${c} 맞아요</button>`).join('')}
+          <button type="button" onclick="smartRetryScan()" class="flex items-center justify-center w-full px-3 py-2.5 rounded-xl text-sm font-bold bg-white border border-slate-300 text-slate-700 cursor-pointer">아니요, 다시 읽기</button>`;
       }
       box.innerHTML = `
         <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-xs">
@@ -1294,11 +1316,31 @@
       showToast(smartMessage);
     }
 
+    function smartConfirmPlate(plate) {
+      smartCandidates = [];
+      smartApplyPlate(plate);
+      if (smartStep === 2) smartStartCameraKeep();
+      if (smartStep === 3) smartStopCamera();
+    }
+
+    function smartRetryScan() {
+      smartCandidates = [];
+      smartMessage = '';
+      renderSmartCam();
+      smartStartCameraKeep();
+    }
+
     async function smartCamShot(file) {
       showToast('번호판을 읽는 중이에요...');
       try {
-        const text = await ocrPhotoText(file);
-        smartApplyPlate(extractPlate(text));
+        const candidates = await ocrPlateCandidates(file);
+        if (candidates.length) {
+          smartCandidates = candidates;
+          smartMessage = '';
+          renderSmartCam();
+        } else {
+          smartApplyPlate('');
+        }
       } catch (err) {
         smartMessage = err.message || '인식에 실패했어요.';
         renderSmartCam();
