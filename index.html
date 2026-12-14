@@ -962,14 +962,14 @@
         img.onload = () => {
           URL.revokeObjectURL(url);
           const variants = [];
-          const make = (cropRatio, threshold) => {
+          const make = (wRatio, hRatio, yCenter, threshold, invert) => {
             const sw = img.naturalWidth;
             const sh = img.naturalHeight;
-            const cw = Math.floor(sw * cropRatio);
-            const ch = Math.floor(sh * cropRatio);
+            const cw = Math.floor(sw * wRatio);
+            const ch = Math.floor(sh * hRatio);
             const sx = Math.floor((sw - cw) / 2);
-            const sy = Math.floor((sh - ch) / 2);
-            const scale = Math.min(2, 1800 / Math.max(cw, 1));
+            const sy = Math.max(0, Math.min(sh - ch, Math.floor(sh * yCenter - ch / 2)));
+            const scale = Math.min(3, 2000 / Math.max(cw, 1));
             const canvas = document.createElement('canvas');
             canvas.width = Math.max(1, Math.floor(cw * scale));
             canvas.height = Math.max(1, Math.floor(ch * scale));
@@ -979,17 +979,18 @@
             const px = data.data;
             for (let i = 0; i < px.length; i += 4) {
               let g = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
-              g = Math.max(0, Math.min(255, (g - 128) * 1.6 + 128));
+              g = Math.max(0, Math.min(255, (g - 128) * 1.8 + 128));
               if (threshold) g = g > 150 ? 255 : 0;
+              if (invert) g = 255 - g;
               px[i] = px[i + 1] = px[i + 2] = g;
             }
             ctx.putImageData(data, 0, 0);
             return canvas;
           };
-          variants.push(make(0.85, false));
-          variants.push(make(0.6, false));
-          variants.push(make(0.85, true));
-          variants.push(make(1, false));
+          variants.push(make(0.95, 0.55, 0.5, false, false));
+          variants.push(make(0.95, 0.55, 0.5, true, false));
+          variants.push(make(0.8, 0.4, 0.5, false, false));
+          variants.push(make(1, 1, 0.5, false, false));
           resolve(variants);
         };
         img.onerror = () => { URL.revokeObjectURL(url); resolve([file]); };
@@ -997,23 +998,43 @@
       });
     }
 
-    async function ocrPhotoText(file) {
-      await loadTesseract();
-      const worker = await window.Tesseract.createWorker('kor+eng');
-      try {
-        await worker.setParameters({ tessedit_pageseg_mode: '11' });
-        const variants = await plateImageVariants(file);
-        let best = '';
-        for (const variant of variants) {
-          const { data } = await worker.recognize(variant);
-          const text = data.text || '';
-          if (extractPlate(text) || extractPhone(text)) return text;
-          if (text.length > best.length) best = text;
-        }
-        return best;
-      } finally {
-        await worker.terminate();
+    let ocrWorkerPromise = null;
+    function getOcrWorker() {
+      if (!ocrWorkerPromise) {
+        ocrWorkerPromise = (async () => {
+          await loadTesseract();
+          const worker = await window.Tesseract.createWorker('kor+eng');
+          await worker.setParameters({
+            tessedit_pageseg_mode: '11',
+            tessedit_char_whitelist: '0123456789가나다라마바사아자차카타파하거너더러머버서어저처커터퍼허고노도로모보소오조초코토포호구누두루무부수우주추쿠투푸후'
+          });
+          return worker;
+        })();
       }
+      return ocrWorkerPromise;
+    }
+
+    async function ocrPhotoText(file) {
+      // Native text detection (Chrome on Android) is much faster and more accurate when available
+      if ('TextDetector' in window) {
+        try {
+          const bitmap = await createImageBitmap(file);
+          const detector = new window.TextDetector();
+          const results = await detector.detect(bitmap);
+          const text = results.map(r => r.rawValue).join(' ');
+          if (extractPlate(text) || extractPhone(text)) return text;
+        } catch (e) {}
+      }
+      const worker = await getOcrWorker();
+      const variants = await plateImageVariants(file);
+      let best = '';
+      for (const variant of variants) {
+        const { data } = await worker.recognize(variant);
+        const text = data.text || '';
+        if (extractPlate(text) || extractPhone(text)) return text;
+        if (text.length > best.length) best = text;
+      }
+      return best;
     }
 
     function extractPlate(text) {
@@ -1057,9 +1078,9 @@
         const startBtn = document.getElementById('smartCamStartBtn');
         if (startBtn) startBtn.classList.add('hidden');
         const status = document.getElementById('smartScanStatus');
-        if (status) status.textContent = '번호판에 카메라를 갖다대세요. 저절로 읽어요.';
+        if (status) status.textContent = '번호판이 화면 가로를 꽉 채우게 가까이 갖다대세요.';
         loadTesseract().catch(() => {});
-        smartScanTimer = setInterval(smartScanFrame, 1600);
+        smartScanTimer = setInterval(smartScanFrame, 900);
       } catch (err) {
         smartMessage = '카메라를 켤 수 없어요. 카메라 권한을 허용해주세요.';
         renderSmartCam();
@@ -1081,8 +1102,8 @@
       smartScanning = true;
       try {
         const canvas = document.createElement('canvas');
-        const cw = Math.floor(video.videoWidth * 0.85);
-        const ch = Math.floor(video.videoHeight * 0.6);
+        const cw = video.videoWidth;
+        const ch = video.videoHeight;
         canvas.width = cw;
         canvas.height = ch;
         const ctx = canvas.getContext('2d');
@@ -1115,7 +1136,7 @@
         video.classList.remove('hidden');
         const startBtn = document.getElementById('smartCamStartBtn');
         if (startBtn) startBtn.classList.add('hidden');
-        if (!smartScanTimer) smartScanTimer = setInterval(smartScanFrame, 1600);
+        if (!smartScanTimer) smartScanTimer = setInterval(smartScanFrame, 900);
       }
     }
 
