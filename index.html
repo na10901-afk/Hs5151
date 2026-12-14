@@ -946,7 +946,7 @@
 
     function getSheetUrl() {
       try {
-        return (localStorage.getItem(SHEET_URL_KEY) || '').trim();
+        return (localStorage.getItem(SHEET_URL_KEY) || 'https://script.google.com/macros/s/AKfycbzvEHssYshLLk_B3xTUr7E-aCLnmZ16e3q9v-y6mKeadxxCV4gNdus6wGGVwF-G97le/exec').trim();
       } catch (e) {
         return '';
       }
@@ -977,7 +977,9 @@
       }
     }
 
+    let sheetSyncReady = false;
     async function syncToSheet(silent = true) {
+      if (!sheetSyncReady) return false;
       const url = getSheetUrl();
       if (!url || !url.startsWith('https://')) return false;
       const txt = document.getElementById('headerSyncText');
@@ -1016,12 +1018,15 @@
         if (parsed && parsed.error) throw new Error(parsed.error);
         if (parsed && Array.isArray(parsed.vehicles) && parsed.vehicles.length > 0) {
           state = parsed;
+          sheetSyncReady = true;
+          if (typeof ensureAuthUsersInState === 'function') ensureAuthUsersInState();
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
           renderAll();
           if (txt) txt.textContent = '동기화됨';
           if (!silent) showToast('구글 시트에서 최신 데이터를 불러왔습니다.');
           return true;
         } else if (pushIfEmpty) {
+          sheetSyncReady = true;
           await syncToSheet(true);
           if (!silent) showToast('구글 시트가 비어 있어 현재 데이터를 업로드했습니다.');
           return true;
@@ -2369,6 +2374,7 @@ function doPost(e) {
         saveState();
         document.getElementById('authGateOverlay').classList.add('hidden');
         renderAll();
+        if (getSheetUrl()) { syncFromSheet(true, false); setupAutoPolling(); }
         showToast(`${target.name}님으로 로그인되었습니다.`);
       });
     }
