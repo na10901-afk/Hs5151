@@ -979,6 +979,7 @@
     }
 
     let sheetSyncReady = false;
+    let lastLocalSaveAt = 0;
     async function syncToSheet(silent = true) {
       if (!sheetSyncReady) return false;
       const url = getSheetUrl();
@@ -1018,6 +1019,12 @@
         const parsed = await res.json();
         if (parsed && parsed.error) throw new Error(parsed.error);
         if (parsed && Array.isArray(parsed.vehicles) && parsed.vehicles.length > 0) {
+          const backdrop = document.getElementById('modalBackdrop');
+          const modalOpen = backdrop && !backdrop.classList.contains('hidden');
+          if (modalOpen || (silent && Date.now() - lastLocalSaveAt < 8000)) {
+            if (txt) txt.textContent = '동기화됨';
+            return true;
+          }
           state = parsed;
           sheetSyncReady = true;
           if (typeof ensureAuthUsersInState === 'function') ensureAuthUsersInState();
@@ -1044,6 +1051,7 @@
     }
 
     function saveState() {
+      lastLocalSaveAt = Date.now();
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
@@ -1871,7 +1879,7 @@ function doPost(e) {
     }
 
     function openStatusModal(carId, targetStatus) {
-      const car = state.vehicles.find(v => v.id === carId);
+      let car = state.vehicles.find(v => v.id === carId);
       if (!car) return;
       const meta = STATUS_META[targetStatus];
       const nowVal = getNowLocalInput();
@@ -1962,6 +1970,7 @@ function doPost(e) {
 
       document.getElementById('statusForm').addEventListener('submit', (e) => {
         e.preventDefault();
+        car = state.vehicles.find(v => v.id === car.id) || car;
         const locationNote = document.getElementById('stLocation').value.trim();
         const sinceTime = document.getElementById('stSinceTime').value || nowVal;
         const memo = document.getElementById('stMemo').value.trim();
@@ -2003,7 +2012,7 @@ function doPost(e) {
     }
 
     function openCarDetailModal(carId) {
-      const car = state.vehicles.find(v => v.id === carId);
+      let car = state.vehicles.find(v => v.id === carId);
       if (!car) return;
 
       let pendingPhoto = car.customPhoto || '';
@@ -2135,6 +2144,7 @@ function doPost(e) {
 
       document.getElementById('carInfoForm').addEventListener('submit', (e) => {
         e.preventDefault();
+        car = state.vehicles.find(v => v.id === car.id) || car;
         const newName = document.getElementById('editName').value.trim();
         const newPlate = document.getElementById('editPlate').value.trim();
         if (!newName || !newPlate) {
