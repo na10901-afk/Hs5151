@@ -910,10 +910,13 @@
 
     async function reverseGeocodeKo(lat, lon) {
       try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&accept-language=ko`);
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1&namedetails=1&accept-language=ko`);
         const data = await res.json();
         const a = data.address || {};
-        const parts = [a.city || a.town || a.county, a.borough || a.city_district, a.suburb || a.neighbourhood || a.village, a.road, a.house_number].filter(Boolean);
+        const place = a.amenity || a.building || a.shop || a.office || a.tourism || a.leisure || '';
+        const road = [a.road, a.house_number].filter(Boolean).join(' ');
+        const area = a.suburb || a.neighbourhood || a.village || a.town || '';
+        const parts = [area, road, place].filter(Boolean);
         if (parts.length) return parts.join(' ');
         if (data.display_name) return data.display_name.split(',').slice(0, 3).join(' ');
       } catch (e) {}
@@ -923,13 +926,31 @@
     let lastKnownAddress = '';
     function refreshCurrentAddress(callback) {
       if (!navigator.geolocation) { if (callback) callback(''); return; }
-      navigator.geolocation.getCurrentPosition(async (pos) => {
-        lastKnownAddress = await reverseGeocodeKo(pos.coords.latitude, pos.coords.longitude);
+      let best = null;
+      let done = false;
+      const finish = async () => {
+        if (done) return;
+        done = true;
+        if (best) {
+          lastKnownAddress = await reverseGeocodeKo(best.coords.latitude, best.coords.longitude);
+        }
         if (callback) callback(lastKnownAddress);
-      }, () => { if (callback) callback(lastKnownAddress); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+      };
+      const watchId = navigator.geolocation.watchPosition((pos) => {
+        if (!best || pos.coords.accuracy < best.coords.accuracy) best = pos;
+        if (pos.coords.accuracy <= 15) {
+          navigator.geolocation.clearWatch(watchId);
+          finish();
+        }
+      }, () => {
+        navigator.geolocation.clearWatch(watchId);
+        finish();
+      }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+      setTimeout(() => {
+        navigator.geolocation.clearWatch(watchId);
+        finish();
+      }, 8000);
     }
-
-
 
     function isAutoPollEnabled() {
       try {
