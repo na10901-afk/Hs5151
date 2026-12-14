@@ -1014,8 +1014,47 @@
       return ocrWorkerPromise;
     }
 
+    function cropCenterBand(file) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const sw = img.naturalWidth;
+          const sh = img.naturalHeight;
+          const cw = Math.floor(sw * 0.9);
+          const ch = Math.floor(sh * 0.55);
+          const canvas = document.createElement('canvas');
+          canvas.width = 1400;
+          canvas.height = Math.max(1, Math.floor(1400 * ch / cw));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, Math.floor((sw - cw) / 2), Math.floor((sh - ch) / 2), cw, ch, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', 0.92);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+        img.src = url;
+      });
+    }
+
+    async function ocrViaApi(file) {
+      const cropped = await cropCenterBand(file);
+      const form = new FormData();
+      form.append('file', cropped, 'plate.jpg');
+      form.append('apikey', 'helloworld');
+      form.append('language', 'kor');
+      form.append('scale', 'true');
+      form.append('OCREngine', '2');
+      const res = await fetch('https://api.ocr.space/parse/image', { method: 'POST', body: form });
+      const data = await res.json();
+      const parsed = data && data.ParsedResults && data.ParsedResults[0];
+      return parsed ? (parsed.ParsedText || '') : '';
+    }
+
     async function ocrPhotoText(file) {
-      // Native text detection (Chrome on Android) is much faster and more accurate when available
+      try {
+        const text = await ocrViaApi(file);
+        if (extractPlate(text) || extractPhone(text)) return text;
+      } catch (e) {}
       if ('TextDetector' in window) {
         try {
           const bitmap = await createImageBitmap(file);
@@ -1080,7 +1119,7 @@
         const status = document.getElementById('smartScanStatus');
         if (status) status.textContent = '번호판이 화면 가로를 꽉 채우게 가까이 갖다대세요.';
         loadTesseract().catch(() => {});
-        smartScanTimer = setInterval(smartScanFrame, 900);
+        smartScanTimer = setInterval(smartScanFrame, 2500);
       } catch (err) {
         smartMessage = '카메라를 켤 수 없어요. 카메라 권한을 허용해주세요.';
         renderSmartCam();
@@ -1136,7 +1175,7 @@
         video.classList.remove('hidden');
         const startBtn = document.getElementById('smartCamStartBtn');
         if (startBtn) startBtn.classList.add('hidden');
-        if (!smartScanTimer) smartScanTimer = setInterval(smartScanFrame, 900);
+        if (!smartScanTimer) smartScanTimer = setInterval(smartScanFrame, 2500);
       }
     }
 
