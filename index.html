@@ -1976,14 +1976,14 @@ function doPost(e) {
           </div>
         `;
       } else {
-        const presets = ['공장 정문 안쪽', '리프트 옆 대기', '세차장 앞 베이', '사무실 앞 구역'];
+        const presets = ['봉암공영주차장 2층', '공장 앞 길가주차', '봉암공영주차장 길가주변', '봉암공영주차장2층 바닷가', '봉암공영주차장2층 무학소주쪽'];
         fieldsHtml = `
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1.5">공장 내 주차 위치</label>
             <div class="flex flex-wrap gap-1.5 mb-2">
               ${presets.map(p => `<button type="button" onclick="document.getElementById('stLocation').value='${p}'" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 cursor-pointer">${p}</button>`).join('')}
             </div>
-            <input id="stLocation" type="text" placeholder="예: 공장 2번 리프트 옆" value="${car.status === 'in_shop' ? escapeHtml(car.locationNote) : '공장 정문 안쪽'}" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <input id="stLocation" type="text" placeholder="예: 공장 2번 리프트 옆" value="${car.status === 'in_shop' ? escapeHtml(car.locationNote) : '봉암공영주차장 2층'}" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">입고 시각</label>
