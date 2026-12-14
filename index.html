@@ -908,86 +908,6 @@
     }
 
 
-    // Read photo EXIF (shooting time + GPS) from the original file before compression
-    async function readPhotoExif(file) {
-      try {
-        const buf = await file.arrayBuffer();
-        const v = new DataView(buf);
-        if (v.getUint16(0) !== 0xFFD8) return null;
-        let off = 2;
-        while (off + 4 <= v.byteLength) {
-          const marker = v.getUint16(off);
-          const size = v.getUint16(off + 2);
-          if (marker === 0xFFE1 && v.getUint32(off + 4) === 0x45786966) {
-            return parseExifTiff(v, off + 10);
-          }
-          if ((marker & 0xFF00) !== 0xFF00) break;
-          off += 2 + size;
-        }
-      } catch (e) {}
-      return null;
-    }
-
-    function parseExifTiff(v, tiff) {
-      const little = v.getUint16(tiff) === 0x4949;
-      const u16 = (o) => v.getUint16(o, little);
-      const u32 = (o) => v.getUint32(o, little);
-      const typeSize = {1:1,2:1,3:2,4:4,5:8,7:1,9:4,10:8};
-      function readValue(entryOff) {
-        const type = u16(entryOff + 2);
-        const count = u32(entryOff + 4);
-        const total = (typeSize[type] || 1) * count;
-        const dataOff = total <= 4 ? entryOff + 8 : tiff + u32(entryOff + 8);
-        if (type === 2) {
-          let s = '';
-          for (let i = 0; i < count - 1; i++) s += String.fromCharCode(v.getUint8(dataOff + i));
-          return s;
-        }
-        if (type === 5 || type === 10) {
-          const arr = [];
-          for (let i = 0; i < count; i++) {
-            const num = type === 5 ? u32(dataOff + i * 8) : v.getInt32(dataOff + i * 8, little);
-            const den = type === 5 ? u32(dataOff + i * 8 + 4) : v.getInt32(dataOff + i * 8 + 4, little);
-            arr.push(den ? num / den : 0);
-          }
-          return arr;
-        }
-        if (type === 3) return u16(dataOff);
-        if (type === 4) return u32(dataOff);
-        return null;
-      }
-      function readIfd(ifdOff) {
-        const entries = {};
-        const n = u16(ifdOff);
-        for (let i = 0; i < n; i++) {
-          const e = ifdOff + 2 + i * 12;
-          entries[u16(e)] = readValue(e);
-        }
-        return entries;
-      }
-      const ifd0 = readIfd(tiff + u32(tiff + 4));
-      const result = { time: null, lat: null, lon: null };
-      const dt = ifd0[0x0132];
-      if (ifd0[0x8769]) {
-        const exif = readIfd(tiff + ifd0[0x8769]);
-        const dto = exif[0x9003] || exif[0x9004] || dt;
-        if (dto) result.time = dto.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3').replace(' ', 'T').slice(0, 16);
-      } else if (dt) {
-        result.time = dt.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3').replace(' ', 'T').slice(0, 16);
-      }
-      if (ifd0[0x8825]) {
-        const gps = readIfd(tiff + ifd0[0x8825]);
-        const toDeg = (a) => a && a.length >= 3 ? a[0] + a[1] / 60 + a[2] / 3600 : null;
-        let lat = toDeg(gps[2]);
-        let lon = toDeg(gps[4]);
-        if (lat !== null && gps[1] === 'S') lat = -lat;
-        if (lon !== null && gps[3] === 'W') lon = -lon;
-        result.lat = lat;
-        result.lon = lon;
-      }
-      return result;
-    }
-
     async function reverseGeocodeKo(lat, lon) {
       try {
         const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&accept-language=ko`);
@@ -998,6 +918,15 @@
         if (data.display_name) return data.display_name.split(',').slice(0, 3).join(' ');
       } catch (e) {}
       return `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    }
+
+    let lastKnownAddress = '';
+    function refreshCurrentAddress(callback) {
+      if (!navigator.geolocation) { if (callback) callback(''); return; }
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        lastKnownAddress = await reverseGeocodeKo(pos.coords.latitude, pos.coords.longitude);
+        if (callback) callback(lastKnownAddress);
+      }, () => { if (callback) callback(lastKnownAddress); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
     }
 
     function isAutoPollEnabled() {
@@ -2083,6 +2012,19 @@ function doPost(e) {
         </form>
       `);
 
+      const locInput = document.getElementById('stLocation');
+      if (locInput && targetStatus !== 'in_shop') {
+        let locTouched = false;
+        locInput.addEventListener('input', () => { locTouched = true; });
+        if (!locInput.value && lastKnownAddress) locInput.value = lastKnownAddress;
+        if (!locInput.value) locInput.placeholder = '현재 위치 가져오는 중...';
+        refreshCurrentAddress((addr) => {
+          if (addr && !locTouched && document.getElementById('stLocation') === locInput) {
+            locInput.value = addr;
+          }
+        });
+      }
+
       document.getElementById('statusForm').addEventListener('submit', (e) => {
         e.preventDefault();
         car = state.vehicles.find(v => v.id === car.id) || car;
@@ -2131,7 +2073,6 @@ function doPost(e) {
       if (!car) return;
 
       let pendingPhoto = car.customPhoto || '';
-      let pendingPhotoTime = '';
 
       openModal(`
         <div class="p-5 space-y-4">
@@ -2159,9 +2100,7 @@ function doPost(e) {
                 <input id="editPhotoInput" type="file" accept="image/*" class="hidden" />
               </label>
               <button type="button" id="resetPhotoBtn" class="px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">기본 이미지</button>
-              <button type="button" id="photoHereBtn" class="px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">지금 있는 위치·시각 넣기</button>
             </div>
-            <p id="photoMetaInfo" class="text-[11px] text-slate-500">사진을 고르면 촬영시각과 위치를 자동으로 읽어 아래 위치 칸에 채워요.</p>
           </div>
 
           <!-- Vehicle Basic Info Editor -->
@@ -2181,10 +2120,6 @@ function doPost(e) {
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1">주행거리 (km)</label>
               <input id="editMileage" type="number" value="${car.mileage}" class="w-full px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
-            </div>
-            <div class="col-span-2">
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">위치</label>
-              <input id="editLocation" type="text" value="${escapeHtml(car.locationNote || '')}" placeholder="예: 합성동 소망주차장" class="w-full px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
             </div>
             <div class="col-span-2">
               <label class="block text-[11px] font-bold text-slate-600 mb-1">차량 메모</label>
@@ -2244,29 +2179,11 @@ function doPost(e) {
         const file = e.target.files?.[0];
         if (!file) return;
         try {
-          const exif = await readPhotoExif(file);
           pendingPhoto = await compressImageFile(file);
           document.getElementById('editPhotoPreview').src = pendingPhoto;
           const badge = document.getElementById('photoSourceBadge');
           badge.textContent = '사용자 등록 사진 (저장 필요)';
           badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800';
-          const metaInfo = document.getElementById('photoMetaInfo');
-          const found = [];
-          if (exif && exif.time) {
-            pendingPhotoTime = exif.time;
-            found.push('촬영시각 ' + exif.time.replace('T', ' '));
-          }
-          if (exif && exif.lat !== null && exif.lon !== null) {
-            const addr = await reverseGeocodeKo(exif.lat, exif.lon);
-            const locInput = document.getElementById('editLocation');
-            if (locInput) locInput.value = addr;
-            found.push('위치 ' + addr);
-          }
-          if (metaInfo) {
-            metaInfo.textContent = found.length
-              ? '사진에서 읽음: ' + found.join(' · ') + ' (저장하면 반영돼요)'
-              : '사진에 촬영시각·위치 정보가 없어요. 위치 칸에 직접 적거나 아래 버튼을 눌러주세요.';
-          }
           showToast('사진이 적용되었습니다. 아래 저장 버튼을 눌러주세요.');
         } catch (err) {
           showToast(err.message || '사진 처리에 실패했습니다.');
@@ -2280,24 +2197,6 @@ function doPost(e) {
         badge.textContent = '기본 상태 이미지';
         badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600';
         showToast('기본 이미지로 전환되었습니다. 저장 버튼을 눌러 반영하세요.');
-      });
-
-      document.getElementById('photoHereBtn').addEventListener('click', () => {
-        pendingPhotoTime = getNowLocalInput();
-        const metaInfo = document.getElementById('photoMetaInfo');
-        if (!navigator.geolocation) {
-          if (metaInfo) metaInfo.textContent = '이 기기에서는 위치를 가져올 수 없어요. 위치 칸에 직접 적어주세요.';
-          return;
-        }
-        if (metaInfo) metaInfo.textContent = '지금 위치를 가져오는 중이에요...';
-        navigator.geolocation.getCurrentPosition(async (pos) => {
-          const addr = await reverseGeocodeKo(pos.coords.latitude, pos.coords.longitude);
-          const locInput = document.getElementById('editLocation');
-          if (locInput) locInput.value = addr;
-          if (metaInfo) metaInfo.textContent = '지금 위치·시각: ' + addr + ' · ' + pendingPhotoTime.replace('T', ' ') + ' (저장하면 반영돼요)';
-        }, () => {
-          if (metaInfo) metaInfo.textContent = '위치 권한이 없어 가져오지 못했어요. 위치 칸에 직접 적어주세요.';
-        }, { enableHighAccuracy: true, timeout: 10000 });
       });
 
       document.getElementById('carInfoForm').addEventListener('submit', (e) => {
@@ -2319,13 +2218,6 @@ function doPost(e) {
         car.color = document.getElementById('editColor').value.trim() || '기타';
         car.mileage = Number(document.getElementById('editMileage').value) || 0;
         car.memo = document.getElementById('editMemo').value.trim();
-        const newLocation = document.getElementById('editLocation').value.trim();
-        if (newLocation && newLocation !== (car.locationNote || '')) changedParts.push('위치 변경');
-        if (newLocation) car.locationNote = newLocation;
-        if (pendingPhotoTime) {
-          car.sinceTime = pendingPhotoTime;
-          changedParts.push('시각 ' + pendingPhotoTime.replace('T', ' '));
-        }
         car.customPhoto = pendingPhoto;
 
         if (changedParts.length > 0) {
@@ -2558,6 +2450,7 @@ function doPost(e) {
         document.getElementById('authGateOverlay').classList.add('hidden');
         renderAll();
         if (getSheetUrl()) { syncFromSheet(true, false); setupAutoPolling(); }
+        refreshCurrentAddress();
         showToast(`${target.name}님으로 로그인되었습니다.`);
       });
     }
@@ -2586,6 +2479,7 @@ function doPost(e) {
       loadSheetUrlFromQuery();
       checkAndApplyAuthOnBoot();
       renderAll();
+      refreshCurrentAddress();
       updateHeaderSyncBadge();
       if (getSheetUrl()) {
         syncFromSheet(true, false);
