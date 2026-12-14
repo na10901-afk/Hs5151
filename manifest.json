@@ -1,0 +1,24 @@
+{
+  "id": "./",
+  "name": "정비공장 대차 차량 통합 관리",
+  "short_name": "대차관리",
+  "description": "대차 차량 번호, 사진, 차종, 위치, 소모품 통합 관리 웹앱",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f172a",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
