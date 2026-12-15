@@ -1483,7 +1483,7 @@
           statusDetailHtml = `
             <div class="bg-blue-50/90 border border-blue-100 rounded-xl p-3 space-y-1.5 text-sm">
               <div class="flex items-center justify-between gap-2">
-                <span class="font-extrabold text-blue-900 text-base">고객: ${escapeHtml(car.customerName || '미입력')}</span>
+                ${car.customerName ? `<span class="font-extrabold text-blue-900 text-base">고객: ${escapeHtml(car.customerName)}</span>` : `<button type="button" onclick="openStatusModal('${car.id}', 'lent_out')" class="font-extrabold text-blue-700 text-base underline underline-offset-2 cursor-pointer">고객정보입력</button>`}
                 <span>${phoneLinkHtml(car.customerPhone)}</span>
               </div>
               <div class="text-blue-800 flex items-start justify-between gap-2">
