@@ -2163,7 +2163,7 @@ function doPost(e) {
           const metaInfo = document.getElementById('stAccidentMeta');
           let foundTime = '';
           let foundAddress = '';
-          for (const file of files.slice(0, Math.max(0, 6 - pendingCustomerPhotos.length))) {
+          for (const file of files.slice(0, Math.max(0, 6 - stAccidentPhotos.length))) {
             try {
               const exif = await readPhotoExif(file);
               if (exif) {
