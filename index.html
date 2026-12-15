@@ -1033,39 +1033,6 @@
     }
 
 
-    async function ocrConsentForm(dataUrl) {
-      try {
-        const form = new FormData();
-        form.append('base64Image', dataUrl);
-        form.append('language', 'kor');
-        form.append('OCREngine', '2');
-        form.append('scale', 'true');
-        const res = await fetch('https://api.ocr.space/parse/image', {
-          method: 'POST',
-          headers: { apikey: 'helloworld' },
-          body: form
-        });
-        const data = await res.json();
-        return data?.ParsedResults?.[0]?.ParsedText || '';
-      } catch (e) { return ''; }
-    }
-
-    function parseConsentForm(text, loanerPlate) {
-      const compact = (text || '').replace(/\s/g, '');
-      const plates = [...new Set(compact.match(/\d{2,3}[가-힣]\d{4}/g) || [])];
-      const loaner = (loanerPlate || '').replace(/\s/g, '');
-      const customerPlate = plates.find(pl => pl !== loaner) || '';
-      const phoneMatch = (text || '').match(/01[016789][-\s]?\d{3,4}[-\s]?\d{4}/);
-      const phone = phoneMatch ? phoneMatch[0].replace(/[^\d]/g, '').replace(/(\d{3})(\d{3,4})(\d{4})/, '$1-$2-$3') : '';
-      let time = '';
-      const dt = (text || '').match(/(\d{1,2})월\s*(\d{1,2})일[^\d]*(\d{1,2})시\s*(\d{1,2})분/);
-      if (dt) {
-        const year = new Date().getFullYear();
-        time = `${year}-${String(dt[1]).padStart(2,'0')}-${String(dt[2]).padStart(2,'0')}T${String(dt[3]).padStart(2,'0')}:${String(dt[4]).padStart(2,'0')}`;
-      }
-      return { customerPlate, phone, time };
-    }
-
     function isAutoPollEnabled() {
       try {
         const v = localStorage.getItem(AUTO_POLL_KEY);
@@ -2224,19 +2191,7 @@ function doPost(e) {
                   foundAddress = await reverseGeocodeKo(exif.lat, exif.lon);
                 }
               }
-              const compressed = await compressImageFile(file, 560, 0.65);
-              stAccidentPhotos.push(compressed);
-              const ocrText = await ocrConsentForm(compressed);
-              const parsed = parseConsentForm(ocrText, car.plate);
-              if (parsed.customerPlate) {
-                const nameInput = document.getElementById('stCustomerName');
-                if (nameInput && !nameInput.value.trim()) nameInput.value = parsed.customerPlate;
-              }
-              if (parsed.phone) {
-                const phoneInput = document.getElementById('stCustomerPhone');
-                if (phoneInput && !phoneInput.value.trim()) phoneInput.value = parsed.phone;
-              }
-              if (parsed.time && !foundTime) foundTime = parsed.time;
+              stAccidentPhotos.push(await compressImageFile(file, 560, 0.65));
             } catch (err) {}
           }
           renderStAccidentGrid();
