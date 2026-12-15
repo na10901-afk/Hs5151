@@ -1390,6 +1390,24 @@
       showToast(checked ? '예약으로 표시했습니다.' : '예약을 해제했습니다.');
     }
 
+    function returnVehicle(carId) {
+      const car = state.vehicles.find(v => v.id === carId);
+      if (!car || car.status !== 'lent_out') return;
+      const now = getNowLocalInput();
+      car.status = 'in_shop';
+      car.returnedAt = now;
+      car.sinceTime = now;
+      car.expectedReturn = '';
+      const del = new Date();
+      del.setDate(del.getDate() + 14);
+      car.accidentPhotosDeleteAt = del.toISOString().slice(0, 10);
+      car.updatedBy = state.currentStaff;
+      state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: car.id, type: 'in_shop', timestamp: now, location: car.locationNote || '공장 내', customer: car.customerName || '', staff: state.currentStaff, note: '반납' });
+      saveState();
+      renderAll();
+      showToast('반납 처리했습니다. 반납시간이 자동 적용됐어요.');
+    }
+
     function renderCards() {
       const list = getFilteredVehicles();
       const grid = document.getElementById('cardsGrid');
@@ -1418,7 +1436,7 @@
               </div>
               <div class="text-blue-700 flex items-center justify-between pt-0.5 text-[11px]">
                 <span>출고: ${formatDateTimeShort(car.sinceTime)}</span>
-                <span>반납예정: ${formatDateOnly(car.expectedReturn)}</span>
+                <button type="button" onclick="returnVehicle('${car.id}')" class="font-bold text-blue-800 underline underline-offset-2 cursor-pointer" title="누르면 반납 처리돼요">반납예정: ${formatDateOnly(car.expectedReturn)}</button>
               </div>
             </div>
           `;
@@ -1444,6 +1462,7 @@
               </div>
               <div class="text-emerald-700 flex items-center justify-between text-[11px]">
                 <span>입고시각: ${formatDateTimeShort(car.sinceTime)}</span>
+                ${car.returnedAt ? `<span>반납시간: ${formatDateTimeShort(car.returnedAt)}</span>` : ''}
                 <span>담당: ${escapeHtml(car.updatedBy || '-')}</span>
               </div>
               <label class="flex items-center gap-2 pt-1 cursor-pointer select-none">
@@ -2225,6 +2244,7 @@ function doPost(e) {
           const del = new Date();
           del.setDate(del.getDate() + 14);
           car.accidentPhotosDeleteAt = del.toISOString().slice(0, 10);
+          car.returnedAt = getNowLocalInput();
         }
         car.sinceTime = sinceTime;
         car.updatedBy = state.currentStaff;
