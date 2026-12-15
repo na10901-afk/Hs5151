@@ -1466,10 +1466,10 @@
         let statusDetailHtml = '';
         if (car.status === 'lent_out') {
           statusDetailHtml = `
-            <div class="bg-blue-50/90 border border-blue-100 rounded-xl p-2.5 space-y-1 text-xs">
-              <div class="flex items-center justify-between">
-                <span class="font-bold text-blue-900">고객: ${escapeHtml(car.customerName || '미입력')}</span>
-                <span class="text-blue-700 font-medium">${escapeHtml(car.customerPhone || '')}</span>
+            <div class="bg-blue-50/90 border border-blue-100 rounded-xl p-3 space-y-1.5 text-sm">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-extrabold text-blue-900 text-base">고객: ${escapeHtml(car.customerName || '미입력')}</span>
+                <span class="text-blue-700 font-bold">${escapeHtml(car.customerPhone || '')}</span>
               </div>
               <div class="text-blue-800 flex items-start justify-between gap-2">
                 <span class="flex items-start gap-1 min-w-0">
@@ -1478,7 +1478,7 @@
                 </span>
                 ${((car.customerPhotos && car.customerPhotos.length) || car.customerPhoto) ? `<button type="button" onclick="viewAccidentPhotos('${car.id}')" class="shrink-0 px-2 py-0.5 rounded-md bg-slate-900 text-white text-[11px] font-bold cursor-pointer">사진 보기</button>` : ''}
               </div>
-              <div class="text-blue-700 flex items-center justify-between pt-0.5 text-[11px]">
+              <div class="text-blue-800 flex items-center justify-between pt-0.5 text-sm font-bold">
                 <span>출고: ${formatDateTimeShort(car.sinceTime)}</span>
                 <button type="button" onclick="returnVehicle('${car.id}')" class="font-bold text-blue-800 underline underline-offset-2 cursor-pointer" title="누르면 반납 처리돼요">반납예정: ${formatDateOnly(car.expectedReturn)}</button>
               </div>
@@ -1486,12 +1486,12 @@
           `;
         } else if (car.status === 'parked_outside') {
           statusDetailHtml = `
-            <div class="bg-amber-50/90 border border-amber-100 rounded-xl p-2.5 space-y-1 text-xs">
+            <div class="bg-amber-50/90 border border-amber-100 rounded-xl p-3 space-y-1.5 text-sm">
               <div class="text-amber-900 font-bold flex items-start gap-1">
                 <span class="shrink-0">🅿️</span>
                 <span>주차 위치: ${escapeHtml(car.locationNote || '외부 위치 미입력')}</span>
               </div>
-              <div class="text-amber-700 flex items-center justify-between text-[11px]">
+              <div class="text-amber-800 flex items-center justify-between text-sm font-bold">
                 <span>주차시각: ${formatDateTimeShort(car.sinceTime)}</span>
                 <span>담당: ${escapeHtml(car.updatedBy || '-')}</span>
               </div>
@@ -1536,9 +1536,9 @@
                   ${meta.label}
                 </span>
               </div>
-              <div class="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+              ${car.status === 'in_shop' ? `<div class="absolute top-2.5 right-2.5 flex items-center gap-1.5">
                 ${alertPill}
-              </div>
+              </div>` : ''}
               ${car.reserved ? `<div class="absolute top-10 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-red-600 text-white text-sm font-extrabold shadow-lg border-2 border-white tracking-widest">예약</div>` : ''}
               <div class="absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2 text-white">
                 <div class="min-w-0">
@@ -1559,10 +1559,10 @@
               <div class="space-y-2">
                 ${statusDetailHtml}
 
-                <div class="flex items-center justify-between text-xs px-1">
+                ${car.status === 'in_shop' ? `<div class="flex items-center justify-between text-xs px-1">
                   <span class="text-slate-500">다음 소모품</span>
                   <span class="font-semibold ${earliest && earliest.diff <= 14 ? 'text-rose-600' : 'text-slate-700'}">${escapeHtml(nextMaintText)}</span>
-                </div>
+                </div>` : ''}
 
                 ${car.memo ? `<p class="text-xs text-slate-600 bg-slate-50 rounded-xl px-2.5 py-1.5 border border-slate-100">💬 ${escapeHtml(car.memo)}</p>` : ''}
               </div>
