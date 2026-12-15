@@ -1797,30 +1797,11 @@
     }
 
     function generateKakaoReport() {
-      const lent = state.vehicles.filter(v => v.status === 'lent_out');
-      const outside = state.vehicles.filter(v => v.status === 'parked_outside');
-      const inShop = state.vehicles.filter(v => v.status === 'in_shop');
-      const alerts = state.vehicles.filter(v => getVehicleAlertCount(v).total > 0);
-
-      let lines = [`[대차 차량 현황 공유] (${TODAY_STR} 기준 / 작성: ${state.currentStaff})`, `총 ${state.vehicles.length}대 | 공장내 ${inShop.length} · 외부주차 ${outside.length} · 대차중 ${lent.length}`, ''];
-      lines.push('🚗 [고객 대차 중]');
-      if (lent.length === 0) lines.push('- 없음');
-      lent.forEach(c => lines.push(`- ${c.name}(${c.plate}): ${c.customerName}님 / ${c.locationNote} / 반납예정 ${formatDateOnly(c.expectedReturn)}`));
-
-      lines.push('', '🅿️ [외부 주차]');
-      if (outside.length === 0) lines.push('- 없음');
-      outside.forEach(c => lines.push(`- ${c.name}(${c.plate}): ${c.locationNote} (${formatDateTimeShort(c.sinceTime)})`));
-
-      lines.push('', '🏢 [공장 내 대기]');
+      const inShop = state.vehicles.filter(v => v.status === 'in_shop' && !['317저6807', '55도0336'].includes((v.plate || '').replace(/\s/g, '')));
+      let lines = [`[공장 내 대기 현황] (${TODAY_STR} 기준 / 작성: ${state.currentStaff})`, `공장내 대기 ${inShop.length}대`, ''];
+      lines.push('🏢 [공장 내 대기]');
+      if (inShop.length === 0) lines.push('- 없음');
       inShop.forEach(c => lines.push(`- ${c.name}(${c.plate}): ${c.locationNote}`));
-
-      if (alerts.length > 0) {
-        lines.push('', '🔧 [소모품 점검 필요]');
-        alerts.forEach(c => {
-          const al = getVehicleAlertCount(c).earliest;
-          lines.push(`- ${c.name}(${c.plate}): ${al.label} (${al.nextDate})`);
-        });
-      }
       return lines.join('\n');
     }
 
