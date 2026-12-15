@@ -2106,6 +2106,7 @@ function doPost(e) {
       if (!car) return;
 
       let pendingPhoto = car.customPhoto || '';
+      let pendingCustomerPhoto = car.customerPhoto || '';
 
       openModal(`
         <div class="p-5 space-y-4">
@@ -2133,6 +2134,22 @@ function doPost(e) {
                 <input id="editPhotoInput" type="file" accept="image/*" class="hidden" />
               </label>
               <button type="button" id="resetPhotoBtn" class="px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">기본 이미지</button>
+            </div>
+          </div>
+
+          <!-- Customer Car Photo Editor -->
+          <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700">고객차 사진</span>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${pendingCustomerPhoto ? 'bg-blue-100 text-blue-800' : 'bg-slate-200 text-slate-600'}">${pendingCustomerPhoto ? '등록됨' : '없음'}</span>
+            </div>
+            ${pendingCustomerPhoto ? `<div class="relative h-40 rounded-xl overflow-hidden bg-slate-200 border border-slate-200"><img id="customerPhotoPreview" src="${pendingCustomerPhoto}" alt="고객차 사진 미리보기" class="w-full h-full object-cover" /></div>` : '<img id="customerPhotoPreview" class="hidden" alt="고객차 사진 미리보기" />'}
+            <div class="flex flex-wrap gap-2">
+              <label class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-700 cursor-pointer transition">
+                고객차 사진 올리기 (촬영/앨범)
+                <input id="customerPhotoInput" type="file" accept="image/*" class="hidden" />
+              </label>
+              <button type="button" id="resetCustomerPhotoBtn" class="px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">삭제</button>
             </div>
           </div>
 
@@ -2232,6 +2249,28 @@ function doPost(e) {
         showToast('기본 이미지로 전환되었습니다. 저장 버튼을 눌러 반영하세요.');
       });
 
+      document.getElementById('customerPhotoInput').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          pendingCustomerPhoto = await compressImageFile(file, 560, 0.65);
+          const preview = document.getElementById('customerPhotoPreview');
+          preview.src = pendingCustomerPhoto;
+          preview.className = 'w-full h-40 object-cover rounded-xl border border-slate-200';
+          showToast('고객차 사진이 적용되었습니다. 아래 저장 버튼을 눌러주세요.');
+        } catch (err) {
+          showToast(err.message || '사진 처리에 실패했습니다.');
+        }
+      });
+
+      document.getElementById('resetCustomerPhotoBtn').addEventListener('click', () => {
+        pendingCustomerPhoto = '';
+        const preview = document.getElementById('customerPhotoPreview');
+        preview.removeAttribute('src');
+        preview.className = 'hidden';
+        showToast('고객차 사진을 지웠습니다. 아래 저장 버튼을 눌러주세요.');
+      });
+
       document.getElementById('carInfoForm').addEventListener('submit', (e) => {
         e.preventDefault();
         car = state.vehicles.find(v => v.id === car.id) || car;
@@ -2245,6 +2284,7 @@ function doPost(e) {
         if (car.name !== newName) changedParts.push(`차종(${car.name}→${newName})`);
         if (car.plate !== newPlate) changedParts.push(`번호(${car.plate}→${newPlate})`);
         if ((car.customPhoto || '') !== pendingPhoto) changedParts.push('차량 사진 변경');
+        if ((car.customerPhoto || '') !== pendingCustomerPhoto) changedParts.push('고객차 사진 변경');
 
         car.name = newName;
         car.plate = newPlate;
@@ -2252,6 +2292,7 @@ function doPost(e) {
         car.mileage = Number(document.getElementById('editMileage').value) || 0;
         car.memo = document.getElementById('editMemo').value.trim();
         car.customPhoto = pendingPhoto;
+        car.customerPhoto = pendingCustomerPhoto;
 
         if (changedParts.length > 0) {
           state.timeline.unshift({
