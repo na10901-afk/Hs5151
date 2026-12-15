@@ -1298,7 +1298,7 @@
 
     function renderKPIs() {
       const total = state.vehicles.length;
-      const inShop = state.vehicles.filter(v => v.status === 'in_shop').length;
+      const inShop = state.vehicles.filter(v => v.status === 'in_shop' && !['317저6807', '55도0336'].includes((v.plate || '').replace(/\s/g, ''))).length;
       const outside = state.vehicles.filter(v => v.status === 'parked_outside').length;
       const lent = state.vehicles.filter(v => v.status === 'lent_out').length;
       const needMaint = state.vehicles.filter(v => getVehicleAlertCount(v).total > 0).length;
