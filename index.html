@@ -1379,6 +1379,11 @@
           if (!hay.includes(q)) return false;
         }
         return true;
+      }).sort((a, b) => {
+        const lastPlates = ['317저6807', '55도0336'];
+        const aLast = a.status === 'in_shop' && lastPlates.includes((a.plate || '').replace(/\s/g, '')) ? 1 : 0;
+        const bLast = b.status === 'in_shop' && lastPlates.includes((b.plate || '').replace(/\s/g, '')) ? 1 : 0;
+        return aLast - bLast;
       });
     }
 
