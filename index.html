@@ -1783,7 +1783,7 @@
                   <div class="text-xs text-slate-700 flex flex-wrap gap-x-4 gap-y-1">
                     ${item.location ? `<span>📍 장소: <strong>${escapeHtml(item.location)}</strong></span>` : ''}
                     ${item.customer ? `<span>👤 고객: <strong>${escapeHtml(item.customer)}</strong></span>` : ''}
-                    ${car && ((car.customerPhotos && car.customerPhotos.length) || car.customerPhoto || (car.previousAccidentPhotos && car.previousAccidentPhotos.length)) ? `<button type="button" onclick="viewAccidentPhotos('${car.id}')" class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[11px] font-bold cursor-pointer">사진 보기</button>` : ''}
+                    ${car && item.customer ? `<button type="button" onclick="viewAccidentPhotos('${car.id}')" class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[11px] font-bold cursor-pointer">사진 보기</button>` : ''}
                   </div>
                   ${item.note ? `<p class="text-xs text-slate-500">💬 ${escapeHtml(item.note)}</p>` : ''}
                 </div>
