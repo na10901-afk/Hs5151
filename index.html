@@ -1797,7 +1797,7 @@
     }
 
     function generateKakaoReport() {
-      const inShop = state.vehicles.filter(v => v.status === 'in_shop' && !['317저6807', '55도0336'].includes((v.plate || '').replace(/\s/g, '')));
+      const inShop = state.vehicles.filter(v => v.status === 'in_shop' && !/K[78]/i.test(v.name || ''));
       let lines = [`[공장 내 대기 현황] (${TODAY_STR} 기준 / 작성: ${state.currentStaff})`, `공장내 대기 ${inShop.length}대`, ''];
       lines.push('🏢 [공장 내 대기]');
       if (inShop.length === 0) lines.push('- 없음');
