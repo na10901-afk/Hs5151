@@ -952,6 +952,86 @@
       }, 8000);
     }
 
+
+    // Read photo EXIF (shooting time + GPS) from the original file
+    async function readPhotoExif(file) {
+      try {
+        const buf = await file.arrayBuffer();
+        const v = new DataView(buf);
+        if (v.getUint16(0) !== 0xFFD8) return null;
+        let off = 2;
+        while (off + 4 <= v.byteLength) {
+          const marker = v.getUint16(off);
+          const size = v.getUint16(off + 2);
+          if (marker === 0xFFE1 && v.getUint32(off + 4) === 0x45786966) {
+            return parseExifTiff(v, off + 10);
+          }
+          if ((marker & 0xFF00) !== 0xFF00) break;
+          off += 2 + size;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function parseExifTiff(v, tiff) {
+      const little = v.getUint16(tiff) === 0x4949;
+      const u16 = (o) => v.getUint16(o, little);
+      const u32 = (o) => v.getUint32(o, little);
+      const typeSize = {1:1,2:1,3:2,4:4,5:8,7:1,9:4,10:8};
+      function readValue(entryOff) {
+        const type = u16(entryOff + 2);
+        const count = u32(entryOff + 4);
+        const total = (typeSize[type] || 1) * count;
+        const dataOff = total <= 4 ? entryOff + 8 : tiff + u32(entryOff + 8);
+        if (type === 2) {
+          let s = '';
+          for (let i = 0; i < count - 1; i++) s += String.fromCharCode(v.getUint8(dataOff + i));
+          return s;
+        }
+        if (type === 5 || type === 10) {
+          const arr = [];
+          for (let i = 0; i < count; i++) {
+            const num = type === 5 ? u32(dataOff + i * 8) : v.getInt32(dataOff + i * 8, little);
+            const den = type === 5 ? u32(dataOff + i * 8 + 4) : v.getInt32(dataOff + i * 8 + 4, little);
+            arr.push(den ? num / den : 0);
+          }
+          return arr;
+        }
+        if (type === 3) return u16(dataOff);
+        if (type === 4) return u32(dataOff);
+        return null;
+      }
+      function readIfd(ifdOff) {
+        const entries = {};
+        const n = u16(ifdOff);
+        for (let i = 0; i < n; i++) {
+          const e = ifdOff + 2 + i * 12;
+          entries[u16(e)] = readValue(e);
+        }
+        return entries;
+      }
+      const ifd0 = readIfd(tiff + u32(tiff + 4));
+      const result = { time: null, lat: null, lon: null };
+      const dt = ifd0[0x0132];
+      let dto = dt;
+      if (ifd0[0x8769]) {
+        const exif = readIfd(tiff + ifd0[0x8769]);
+        dto = exif[0x9003] || exif[0x9004] || dt;
+      }
+      if (dto) result.time = dto.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3').replace(' ', 'T').slice(0, 16);
+      if (ifd0[0x8825]) {
+        const gps = readIfd(tiff + ifd0[0x8825]);
+        const toDeg = (a) => a && a.length >= 3 ? a[0] + a[1] / 60 + a[2] / 3600 : null;
+        let lat = toDeg(gps[2]);
+        let lon = toDeg(gps[4]);
+        if (lat !== null && gps[1] === 'S') lat = -lat;
+        if (lon !== null && gps[3] === 'W') lon = -lon;
+        result.lat = lat;
+        result.lon = lon;
+      }
+      return result;
+    }
+
     function isAutoPollEnabled() {
       try {
         const v = localStorage.getItem(AUTO_POLL_KEY);
@@ -2045,19 +2125,6 @@ function doPost(e) {
         </form>
       `);
 
-      const locInput = document.getElementById('stLocation');
-      if (locInput && targetStatus !== 'in_shop') {
-        let locTouched = false;
-        locInput.addEventListener('input', () => { locTouched = true; });
-        if (!locInput.value && lastKnownAddress) locInput.value = lastKnownAddress;
-        if (!locInput.value) locInput.placeholder = '현재 위치 가져오는 중...';
-        refreshCurrentAddress((addr) => {
-          if (addr && !locTouched && document.getElementById('stLocation') === locInput) {
-            locInput.value = addr;
-          }
-        });
-      }
-
       document.getElementById('statusForm').addEventListener('submit', (e) => {
         e.preventDefault();
         car = state.vehicles.find(v => v.id === car.id) || car;
@@ -2106,7 +2173,8 @@ function doPost(e) {
       if (!car) return;
 
       let pendingPhoto = car.customPhoto || '';
-      let pendingCustomerPhoto = car.customerPhoto || '';
+      let pendingCustomerPhotos = Array.isArray(car.customerPhotos) ? [...car.customerPhotos] : (car.customerPhoto ? [car.customerPhoto] : []);
+      let pendingPhotoMeta = null;
 
       openModal(`
         <div class="p-5 space-y-4">
@@ -2137,20 +2205,18 @@ function doPost(e) {
             </div>
           </div>
 
-          <!-- Customer Car Photo Editor -->
+          <!-- Customer Accident Photo Editor -->
           <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-slate-700">고객차 사진</span>
-              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${pendingCustomerPhoto ? 'bg-blue-100 text-blue-800' : 'bg-slate-200 text-slate-600'}">${pendingCustomerPhoto ? '등록됨' : '없음'}</span>
+              <span class="text-xs font-bold text-slate-700">고객차 사고사진</span>
+              <span id="customerPhotoCount" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">${pendingCustomerPhotos.length}장</span>
             </div>
-            ${pendingCustomerPhoto ? `<div class="relative h-40 rounded-xl overflow-hidden bg-slate-200 border border-slate-200"><img id="customerPhotoPreview" src="${pendingCustomerPhoto}" alt="고객차 사진 미리보기" class="w-full h-full object-cover" /></div>` : '<img id="customerPhotoPreview" class="hidden" alt="고객차 사진 미리보기" />'}
-            <div class="flex flex-wrap gap-2">
-              <label class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-700 cursor-pointer transition">
-                고객차 사진 올리기 (촬영/앨범)
-                <input id="customerPhotoInput" type="file" accept="image/*" class="hidden" />
-              </label>
-              <button type="button" id="resetCustomerPhotoBtn" class="px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">삭제</button>
-            </div>
+            <div id="customerPhotoGrid" class="grid grid-cols-3 gap-2"></div>
+            <p id="customerPhotoMeta" class="text-[11px] text-slate-500">사진을 올리면 촬영 시간과 위치를 읽어 자동으로 기입해요.</p>
+            <label class="flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-700 cursor-pointer transition">
+              고객차 사고사진 올리기 (여러 장 가능)
+              <input id="customerPhotoInput" type="file" accept="image/*" multiple class="hidden" />
+            </label>
           </div>
 
           <!-- Vehicle Basic Info Editor -->
@@ -2249,26 +2315,49 @@ function doPost(e) {
         showToast('기본 이미지로 전환되었습니다. 저장 버튼을 눌러 반영하세요.');
       });
 
-      document.getElementById('customerPhotoInput').addEventListener('change', async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        try {
-          pendingCustomerPhoto = await compressImageFile(file, 560, 0.65);
-          const preview = document.getElementById('customerPhotoPreview');
-          preview.src = pendingCustomerPhoto;
-          preview.className = 'w-full h-40 object-cover rounded-xl border border-slate-200';
-          showToast('고객차 사진이 적용되었습니다. 아래 저장 버튼을 눌러주세요.');
-        } catch (err) {
-          showToast(err.message || '사진 처리에 실패했습니다.');
-        }
-      });
+      function renderCustomerPhotoGrid() {
+        const grid = document.getElementById('customerPhotoGrid');
+        const count = document.getElementById('customerPhotoCount');
+        if (count) count.textContent = pendingCustomerPhotos.length + '장';
+        if (!grid) return;
+        grid.innerHTML = pendingCustomerPhotos.map((src, idx) => `
+          <div class="relative rounded-xl overflow-hidden border border-slate-200">
+            <img src="${src}" alt="고객차 사고사진" class="w-full h-20 object-cover" />
+            <button type="button" data-remove-customer-photo="${idx}" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-slate-900/70 text-white text-xs cursor-pointer">✕</button>
+          </div>`).join('');
+        grid.querySelectorAll('[data-remove-customer-photo]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            pendingCustomerPhotos.splice(Number(btn.dataset.removeCustomerPhoto), 1);
+            renderCustomerPhotoGrid();
+          });
+        });
+      }
+      renderCustomerPhotoGrid();
 
-      document.getElementById('resetCustomerPhotoBtn').addEventListener('click', () => {
-        pendingCustomerPhoto = '';
-        const preview = document.getElementById('customerPhotoPreview');
-        preview.removeAttribute('src');
-        preview.className = 'hidden';
-        showToast('고객차 사진을 지웠습니다. 아래 저장 버튼을 눌러주세요.');
+      document.getElementById('customerPhotoInput').addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        const metaInfo = document.getElementById('customerPhotoMeta');
+        for (const file of files.slice(0, 10)) {
+          try {
+            const exif = await readPhotoExif(file);
+            if (exif && (exif.time || exif.lat !== null)) {
+              pendingPhotoMeta = pendingPhotoMeta || {};
+              if (exif.time && !pendingPhotoMeta.time) pendingPhotoMeta.time = exif.time;
+              if (exif.lat !== null && exif.lon !== null && !pendingPhotoMeta.address) {
+                pendingPhotoMeta.address = await reverseGeocodeKo(exif.lat, exif.lon);
+              }
+            }
+            pendingCustomerPhotos.push(await compressImageFile(file, 560, 0.65));
+          } catch (err) {}
+        }
+        renderCustomerPhotoGrid();
+        if (metaInfo) {
+          metaInfo.textContent = pendingPhotoMeta && (pendingPhotoMeta.time || pendingPhotoMeta.address)
+            ? '사진에서 읽음: ' + [pendingPhotoMeta.time ? '촬영 ' + pendingPhotoMeta.time.replace('T', ' ') : '', pendingPhotoMeta.address || ''].filter(Boolean).join(' · ') + ' (저장하면 위치·시간에 기입돼요)'
+            : '사진에 촬영 시간·위치 정보가 없어요. 카메라 위치 태그를 켜고 찍으면 자동으로 기입돼요.';
+        }
+        showToast('사고사진 ' + files.length + '장이 적용되었습니다. 아래 저장 버튼을 눌러주세요.');
       });
 
       document.getElementById('carInfoForm').addEventListener('submit', (e) => {
@@ -2284,7 +2373,7 @@ function doPost(e) {
         if (car.name !== newName) changedParts.push(`차종(${car.name}→${newName})`);
         if (car.plate !== newPlate) changedParts.push(`번호(${car.plate}→${newPlate})`);
         if ((car.customPhoto || '') !== pendingPhoto) changedParts.push('차량 사진 변경');
-        if ((car.customerPhoto || '') !== pendingCustomerPhoto) changedParts.push('고객차 사진 변경');
+        if (JSON.stringify(car.customerPhotos || (car.customerPhoto ? [car.customerPhoto] : [])) !== JSON.stringify(pendingCustomerPhotos)) changedParts.push('고객차 사고사진 변경');
 
         car.name = newName;
         car.plate = newPlate;
@@ -2292,7 +2381,13 @@ function doPost(e) {
         car.mileage = Number(document.getElementById('editMileage').value) || 0;
         car.memo = document.getElementById('editMemo').value.trim();
         car.customPhoto = pendingPhoto;
-        car.customerPhoto = pendingCustomerPhoto;
+        car.customerPhotos = pendingCustomerPhotos;
+        car.customerPhoto = pendingCustomerPhotos[0] || '';
+        if (pendingPhotoMeta) {
+          if (pendingPhotoMeta.address) car.locationNote = pendingPhotoMeta.address;
+          if (pendingPhotoMeta.time) car.sinceTime = pendingPhotoMeta.time;
+          changedParts.push('사진 위치·시간 기입');
+        }
 
         if (changedParts.length > 0) {
           state.timeline.unshift({
@@ -2524,8 +2619,7 @@ function doPost(e) {
         document.getElementById('authGateOverlay').classList.add('hidden');
         renderAll();
         if (getSheetUrl()) { syncFromSheet(true, false); setupAutoPolling(); }
-        refreshCurrentAddress();
-        showToast(`${target.name}님으로 로그인되었습니다.`);
+          showToast(`${target.name}님으로 로그인되었습니다.`);
       });
     }
 
@@ -2553,7 +2647,6 @@ function doPost(e) {
       loadSheetUrlFromQuery();
       checkAndApplyAuthOnBoot();
       renderAll();
-      refreshCurrentAddress();
       updateHeaderSyncBadge();
       if (getSheetUrl()) {
         syncFromSheet(true, false);
