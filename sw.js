@@ -1,4 +1,4 @@
-const CACHE_NAME = 'daechacar-pwa-v30';
+const CACHE_NAME = 'daechacar-pwa-v31';
 const CORE_ASSETS = [
   './',
   './index.html',

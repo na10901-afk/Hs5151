@@ -2163,7 +2163,7 @@ function doPost(e) {
           const metaInfo = document.getElementById('stAccidentMeta');
           let foundTime = '';
           let foundAddress = '';
-          for (const file of files.slice(0, 10)) {
+          for (const file of files.slice(0, Math.max(0, 6 - pendingCustomerPhotos.length))) {
             try {
               const exif = await readPhotoExif(file);
               if (exif) {
@@ -2199,8 +2199,11 @@ function doPost(e) {
         car.status = targetStatus;
         car.locationNote = locationNote;
         if (targetStatus === 'lent_out') {
-          car.customerPhotos = stAccidentPhotos;
-          car.customerPhoto = stAccidentPhotos[0] || '';
+          car.customerPhotos = stAccidentPhotos.slice(0, 6);
+          car.customerPhoto = car.customerPhotos[0] || '';
+        } else if (targetStatus === 'in_shop') {
+          car.customerPhotos = [];
+          car.customerPhoto = '';
         }
         car.sinceTime = sinceTime;
         car.updatedBy = state.currentStaff;
@@ -2406,7 +2409,7 @@ function doPost(e) {
         const files = Array.from(e.target.files || []);
         if (!files.length) return;
         const metaInfo = document.getElementById('customerPhotoMeta');
-        for (const file of files.slice(0, 10)) {
+        for (const file of files.slice(0, Math.max(0, 6 - stAccidentPhotos.length))) {
           try {
             const exif = await readPhotoExif(file);
             if (exif && (exif.time || exif.lat !== null)) {
@@ -2449,7 +2452,7 @@ function doPost(e) {
         car.mileage = Number(document.getElementById('editMileage').value) || 0;
         car.memo = document.getElementById('editMemo').value.trim();
         car.customPhoto = pendingPhoto;
-        car.customerPhotos = pendingCustomerPhotos;
+        car.customerPhotos = pendingCustomerPhotos.slice(0, 6);
         car.customerPhoto = pendingCustomerPhotos[0] || '';
         if (pendingPhotoMeta) {
           if (pendingPhotoMeta.address) car.locationNote = pendingPhotoMeta.address;
