@@ -2365,6 +2365,14 @@ function doPost(e) {
             </div>
           </div>
 
+          ${(car.previousAccidentPhotos && car.previousAccidentPhotos.length) ? `
+          <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2.5">
+            <span class="text-xs font-bold text-slate-700">대차 끝난 사고사진 및 동의서 (${car.previousAccidentPhotos.length}장)</span>
+            <div class="grid grid-cols-3 gap-2">
+              ${car.previousAccidentPhotos.map(ph => `<div class="space-y-1"><img src="${ph.src}" alt="이전 사고사진 및 동의서" class="w-full h-20 object-cover rounded-xl border border-slate-200" /><p class="text-[10px] text-slate-500 text-center">${ph.deleteAt} 삭제</p></div>`).join('')}
+            </div>
+          </div>` : ''}
+
           <!-- Vehicle Basic Info Editor -->
           <form id="carInfoForm" class="grid grid-cols-2 gap-2.5 bg-slate-50 p-3 rounded-2xl border border-slate-200">
             <div>
