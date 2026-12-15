@@ -1722,6 +1722,17 @@
       container.innerHTML = mobileCards + desktopTable;
     }
 
+    function openFullPhoto(el) {
+      const src = el.currentSrc || el.src;
+      const old = document.getElementById('fullPhotoOverlay');
+      if (old) old.remove();
+      const ov = document.createElement('div');
+      ov.id = 'fullPhotoOverlay';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#000;display:flex;align-items:center;justify-content:center';
+      ov.innerHTML = `<img src="${src}" alt="크게 보기" style="width:100%;height:100%;object-fit:contain" /><button type="button" onclick="document.getElementById('fullPhotoOverlay').remove()" style="position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:9999px;background:rgba(255,255,255,.9);color:#111;font-size:20px;font-weight:800;border:none;cursor:pointer">✕</button>`;
+      document.body.appendChild(ov);
+    }
+
     function viewAccidentPhotos(carId, customerName) {
       const car = state.vehicles.find(v => v.id === carId);
       if (!car) return;
@@ -1733,8 +1744,8 @@
             <h3 class="text-base font-black text-slate-900">${customerName ? escapeHtml(customerName) + ' 사고사진 및 동의서' : escapeHtml(car.name + ' ' + car.plate) + ' 사고사진 및 동의서'}</h3>
             <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 cursor-pointer shrink-0">✕</button>
           </div>
-          ${current.length ? `<div class="space-y-2"><p class="text-xs font-bold text-slate-700">현재 대차 (${current.length}장)</p><div class="grid grid-cols-2 gap-2">${current.map(src => `<img src="${src}" alt="사고사진 및 동의서" class="w-full h-36 object-cover rounded-xl border border-slate-200" />`).join('')}</div></div>` : ''}
-          ${previous.length ? `<div class="space-y-2"><p class="text-xs font-bold text-slate-700">대차 끝난 사진 (${previous.length}장)</p><div class="grid grid-cols-2 gap-2">${previous.map(ph => `<div class="space-y-1"><img src="${ph.src}" alt="이전 사고사진 및 동의서" class="w-full h-36 object-cover rounded-xl border border-slate-200" /><p class="text-[10px] text-slate-500 text-center">${ph.deleteAt} 삭제</p></div>`).join('')}</div></div>` : ''}
+          ${current.length ? `<div class="space-y-2"><p class="text-xs font-bold text-slate-700">현재 대차 (${current.length}장)</p><div class="grid grid-cols-2 gap-2">${current.map(src => `<img src="${src}" alt="사고사진 및 동의서" onclick="openFullPhoto(this)" class="w-full h-36 object-cover rounded-xl border border-slate-200 cursor-pointer" />`).join('')}</div></div>` : ''}
+          ${previous.length ? `<div class="space-y-2"><p class="text-xs font-bold text-slate-700">대차 끝난 사진 (${previous.length}장)</p><div class="grid grid-cols-2 gap-2">${previous.map(ph => `<div class="space-y-1"><img src="${ph.src}" alt="이전 사고사진 및 동의서" onclick="openFullPhoto(this)" class="w-full h-36 object-cover rounded-xl border border-slate-200 cursor-pointer" /><p class="text-[10px] text-slate-500 text-center">${ph.deleteAt} 삭제</p></div>`).join('')}</div></div>` : ''}
           ${(!current.length && !previous.length) ? '<p class="text-sm text-slate-500 text-center py-6">등록된 사진이 없어요.</p>' : ''}
         </div>`);
     }
