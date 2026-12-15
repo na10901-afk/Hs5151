@@ -2176,7 +2176,8 @@ function doPost(e) {
       let car = state.vehicles.find(v => v.id === carId);
       if (!car) return;
       const meta = STATUS_META[targetStatus];
-      const nowVal = getNowLocalInput();
+      const isEdit = car.status === targetStatus;
+      const nowVal = isEdit && car.sinceTime ? car.sinceTime : getNowLocalInput();
       const tomorrowReturn = addDays(TODAY_STR, 1);
 
       let fieldsHtml = '';
@@ -2338,6 +2339,25 @@ function doPost(e) {
         const locationNote = document.getElementById('stLocation').value.trim();
         const sinceTime = document.getElementById('stSinceTime').value || nowVal;
         const memo = document.getElementById('stMemo').value.trim();
+
+        if (isEdit) {
+          car.locationNote = locationNote;
+          car.sinceTime = sinceTime;
+          car.updatedBy = state.currentStaff;
+          if (memo) car.memo = memo;
+          if (targetStatus === 'lent_out') {
+            car.customerName = document.getElementById('stCustomerName').value.trim();
+            car.customerPhone = document.getElementById('stCustomerPhone').value.trim();
+            car.expectedReturn = document.getElementById('stExpectedReturn').value;
+            car.customerPhotos = stAccidentPhotos.slice(0, 6);
+            car.customerPhoto = car.customerPhotos[0] || '';
+          }
+          saveState();
+          closeModal();
+          renderAll();
+          showToast('수정했습니다. 새 기록은 만들지 않았어요.');
+          return;
+        }
 
         car.status = targetStatus;
         car.locationNote = locationNote;
