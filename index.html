@@ -2247,6 +2247,21 @@ function doPost(e) {
     function openStatusModal(carId, targetStatus) {
       let car = state.vehicles.find(v => v.id === carId);
       if (!car) return;
+      if (car.status === 'in_shop' && targetStatus === 'lent_out') {
+        car.status = 'lent_out';
+        car.sinceTime = getNowLocalInput();
+        car.expectedReturn = addDays(TODAY_STR, 1);
+        car.customerName = '';
+        car.customerPhone = '';
+        car.locationNote = '';
+        car.returnedAt = '';
+        car.reserved = false;
+        state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: car.id, type: 'lent_out', timestamp: car.sinceTime, location: '', customer: '', staff: state.currentStaff, note: '반납예정 ' + formatDateOnly(car.expectedReturn) });
+        saveState();
+        renderAll();
+        showToast('대차출고로 넘어갔어요. 대차출고 버튼을 다시 눌러 정보를 입력하세요.');
+        return;
+      }
       const meta = STATUS_META[targetStatus];
       const isEdit = car.status === targetStatus;
       const nowVal = isEdit && car.sinceTime ? car.sinceTime : getNowLocalInput();
