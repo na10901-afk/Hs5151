@@ -1032,6 +1032,40 @@
       return result;
     }
 
+
+    async function ocrConsentForm(dataUrl) {
+      try {
+        const form = new FormData();
+        form.append('base64Image', dataUrl);
+        form.append('language', 'kor');
+        form.append('OCREngine', '2');
+        form.append('scale', 'true');
+        const res = await fetch('https://api.ocr.space/parse/image', {
+          method: 'POST',
+          headers: { apikey: 'helloworld' },
+          body: form
+        });
+        const data = await res.json();
+        return data?.ParsedResults?.[0]?.ParsedText || '';
+      } catch (e) { return ''; }
+    }
+
+    function parseConsentForm(text, loanerPlate) {
+      const compact = (text || '').replace(/\s/g, '');
+      const plates = [...new Set(compact.match(/\d{2,3}[가-힣]\d{4}/g) || [])];
+      const loaner = (loanerPlate || '').replace(/\s/g, '');
+      const customerPlate = plates.find(pl => pl !== loaner) || '';
+      const phoneMatch = (text || '').match(/01[016789][-\s]?\d{3,4}[-\s]?\d{4}/);
+      const phone = phoneMatch ? phoneMatch[0].replace(/[^\d]/g, '').replace(/(\d{3})(\d{3,4})(\d{4})/, '$1-$2-$3') : '';
+      let time = '';
+      const dt = (text || '').match(/(\d{1,2})월\s*(\d{1,2})일[^\d]*(\d{1,2})시\s*(\d{1,2})분/);
+      if (dt) {
+        const year = new Date().getFullYear();
+        time = `${year}-${String(dt[1]).padStart(2,'0')}-${String(dt[2]).padStart(2,'0')}T${String(dt[3]).padStart(2,'0')}:${String(dt[4]).padStart(2,'0')}`;
+      }
+      return { customerPlate, phone, time };
+    }
+
     function isAutoPollEnabled() {
       try {
         const v = localStorage.getItem(AUTO_POLL_KEY);
@@ -1189,7 +1223,19 @@
       });
     }
 
+    function pruneExpiredAccidentPhotos() {
+      const today = new Date().toISOString().slice(0, 10);
+      state.vehicles.forEach(v => {
+        if (v.accidentPhotosDeleteAt && v.accidentPhotosDeleteAt <= today) {
+          v.customerPhotos = [];
+          v.customerPhoto = '';
+          v.accidentPhotosDeleteAt = '';
+        }
+      });
+    }
+
     function saveState() {
+      pruneExpiredAccidentPhotos();
       pruneOldTimeline();
       lastLocalSaveAt = Date.now();
       if (sheetSyncReady) state.updatedAt = Date.now();
@@ -2063,13 +2109,13 @@ function doPost(e) {
           </div>
           <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-slate-700">고객차 사고사진</span>
+              <span class="text-xs font-bold text-slate-700">사고사진 및 동의서</span>
               <span id="stAccidentCount" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">${(car.customerPhotos || (car.customerPhoto ? [car.customerPhoto] : [])).length}장</span>
             </div>
             <div id="stAccidentGrid" class="grid grid-cols-3 gap-2"></div>
             <p id="stAccidentMeta" class="text-[11px] text-slate-500">사진을 올리면 촬영 시간과 위치를 읽어 아래 칸에 자동으로 기입해요.</p>
             <label class="flex items-center justify-center w-full px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-700 cursor-pointer transition">
-              고객차 사고사진 올리기 (여러 장 가능)
+              사고사진 및 동의서 올리기 (여러 장 가능)
               <input id="stAccidentInput" type="file" accept="image/*" multiple class="hidden" />
             </label>
           </div>
@@ -2151,7 +2197,7 @@ function doPost(e) {
         if (!grid) return;
         grid.innerHTML = stAccidentPhotos.map((src, idx) => `
           <div class="relative rounded-xl overflow-hidden border border-slate-200">
-            <img src="${src}" alt="고객차 사고사진" class="w-full h-20 object-cover" />
+            <img src="${src}" alt="사고사진 및 동의서" class="w-full h-20 object-cover" />
             <button type="button" data-remove-st-photo="${idx}" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-slate-900/70 text-white text-xs cursor-pointer">✕</button>
           </div>`).join('');
         grid.querySelectorAll('[data-remove-st-photo]').forEach(btn => {
@@ -2178,7 +2224,19 @@ function doPost(e) {
                   foundAddress = await reverseGeocodeKo(exif.lat, exif.lon);
                 }
               }
-              stAccidentPhotos.push(await compressImageFile(file, 560, 0.65));
+              const compressed = await compressImageFile(file, 560, 0.65);
+              stAccidentPhotos.push(compressed);
+              const ocrText = await ocrConsentForm(compressed);
+              const parsed = parseConsentForm(ocrText, car.plate);
+              if (parsed.customerPlate) {
+                const nameInput = document.getElementById('stCustomerName');
+                if (nameInput && !nameInput.value.trim()) nameInput.value = parsed.customerPlate;
+              }
+              if (parsed.phone) {
+                const phoneInput = document.getElementById('stCustomerPhone');
+                if (phoneInput && !phoneInput.value.trim()) phoneInput.value = parsed.phone;
+              }
+              if (parsed.time && !foundTime) foundTime = parsed.time;
             } catch (err) {}
           }
           renderStAccidentGrid();
@@ -2207,9 +2265,11 @@ function doPost(e) {
         if (targetStatus === 'lent_out') {
           car.customerPhotos = stAccidentPhotos.slice(0, 6);
           car.customerPhoto = car.customerPhotos[0] || '';
+          car.accidentPhotosDeleteAt = '';
         } else if (targetStatus === 'in_shop') {
-          car.customerPhotos = [];
-          car.customerPhoto = '';
+          const del = new Date();
+          del.setDate(del.getDate() + 14);
+          car.accidentPhotosDeleteAt = del.toISOString().slice(0, 10);
         }
         car.sinceTime = sinceTime;
         car.updatedBy = state.currentStaff;
