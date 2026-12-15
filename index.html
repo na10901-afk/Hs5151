@@ -1409,8 +1409,15 @@
           <div class="grid grid-cols-1 gap-2">
             ${presets.map(loc => `<button type="button" data-return-location="${loc}" class="px-3 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 cursor-pointer">${loc}</button>`).join('')}
           </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-return-other="parked_outside" class="px-3 py-2.5 rounded-xl bg-amber-500 text-white text-sm font-bold hover:bg-amber-600 cursor-pointer">다른곳으로 주차</button>
+            <button type="button" data-return-other="lent_out" class="px-3 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold hover:bg-blue-700 cursor-pointer">대차로 출고</button>
+          </div>
           <button type="button" onclick="closeModal()" class="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-sm font-bold cursor-pointer">취소</button>
         </div>`);
+      document.querySelectorAll('[data-return-other]').forEach(btn => {
+        btn.addEventListener('click', () => openStatusModal(carId, btn.dataset.returnOther));
+      });
       document.querySelectorAll('[data-return-location]').forEach(btn => {
         btn.addEventListener('click', () => {
           const live = state.vehicles.find(v => v.id === carId);
