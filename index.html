@@ -1487,6 +1487,7 @@
           live.customerName = '';
           live.customerPhone = '';
           live.status = 'in_shop';
+          if (live.preReserve) live.reserved = true;
           live.returnedAt = now;
           live.sinceTime = now;
           live.expectedReturn = '';
@@ -2552,7 +2553,7 @@ function doPost(e) {
           car.expectedReturn = '';
         }
 
-        if (targetStatus === 'in_shop') applyReturnMemo(car, memo || car.memo);
+        if (targetStatus === 'in_shop') { applyReturnMemo(car, memo || car.memo); if (car.preReserve) car.reserved = true; }
         state.timeline.unshift({
           id: 'tl-' + Date.now(),
           vehicleId: car.id,
