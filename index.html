@@ -1435,6 +1435,7 @@
       const car = state.vehicles.find(v => v.id === carId);
       if (!car) return;
       car.reserved = !!checked;
+      if (!checked) car.preReserve = '';
       car.updatedBy = state.currentStaff;
       saveState();
       renderAll();
@@ -2310,6 +2311,7 @@ function doPost(e) {
         car.locationNote = '';
         car.returnedAt = '';
         car.reserved = false;
+        car.preReserve = '';
         state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: car.id, type: 'lent_out', timestamp: car.sinceTime, location: '', customer: '', staff: state.currentStaff, note: '반납예정 ' + formatDateOnly(car.expectedReturn) });
         saveState();
         renderAll();
@@ -2417,7 +2419,7 @@ function doPost(e) {
           </div>
           ${targetStatus === 'lent_out' ? `<div>
             <label class="block text-xs font-semibold text-red-600 mb-1">다른차 선예약</label>
-            <input id="stPreReserve" type="text" placeholder="예: 12/20 모닝 선예약" value="${escapeHtml(car.preReserve || '')}" class="w-full px-3 py-2 text-sm border border-red-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-400" />
+            <input id="stPreReserve" type="text" placeholder="예: 12/20 모닝 선예약" value="${escapeHtml(isEdit ? (car.preReserve || '') : '')}" class="w-full px-3 py-2 text-sm border border-red-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-400" />
           </div>` : ''}
           <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
             <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 cursor-pointer">취소</button>
