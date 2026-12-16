@@ -1205,9 +1205,20 @@
       });
     }
 
+    function dedupeTimeline() {
+      const seen = new Set();
+      state.timeline = (state.timeline || []).filter(item => {
+        const key = [item.vehicleId, item.type, item.timestamp, (item.customer || '').replace(/[^0-9a-zA-Z가-힣]/g, ''), item.location || ''].join('|');
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    }
+
     function saveState() {
       pruneExpiredAccidentPhotos();
       pruneOldTimeline();
+      dedupeTimeline();
       lastLocalSaveAt = Date.now();
       if (sheetSyncReady) state.updatedAt = Date.now();
       try {
@@ -2455,6 +2466,18 @@ function doPost(e) {
             car.expectedReturn = document.getElementById('stExpectedReturn').value;
             car.customerPhotos = stAccidentPhotos.slice(0, 6);
             car.customerPhoto = car.customerPhotos[0] || '';
+          }
+          const latestItem = state.timeline
+            .filter(x => x.vehicleId === car.id && x.type === targetStatus)
+            .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))[0];
+          if (latestItem) {
+            latestItem.timestamp = sinceTime;
+            latestItem.location = locationNote;
+            if (targetStatus === 'lent_out') {
+              latestItem.customer = car.customerName + (car.customerPhone ? ` (${car.customerPhone})` : '');
+              if (!memo && (latestItem.note || '').startsWith('반납예정') && car.expectedReturn) latestItem.note = `반납예정 ${formatDateOnly(car.expectedReturn)}`;
+            }
+            if (memo) latestItem.note = memo;
           }
           saveState();
           closeModal();
