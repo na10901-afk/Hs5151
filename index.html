@@ -1206,12 +1206,18 @@
     }
 
     function dedupeTimeline() {
-      const seen = new Set();
-      state.timeline = (state.timeline || []).filter(item => {
-        const key = [item.vehicleId, item.type, item.timestamp, (item.customer || '').replace(/[^0-9a-zA-Z가-힣]/g, ''), item.location || ''].join('|');
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
+      // 대차출고 중복만 정리한다. 같은 차량·같은 고객·같은 반납예정이면 마지막 기록만 남긴다.
+      // 공장입고·외부주차·예약·소모품 기록은 건드리지 않는다.
+      const lastIndexByKey = new Map();
+      (state.timeline || []).forEach((item, idx) => {
+        if (item.type !== 'lent_out') return;
+        const key = [item.vehicleId, (item.customer || '').replace(/[^0-9a-zA-Z가-힣]/g, ''), item.note || ''].join('|');
+        lastIndexByKey.set(key, idx);
+      });
+      state.timeline = (state.timeline || []).filter((item, idx) => {
+        if (item.type !== 'lent_out') return true;
+        const key = [item.vehicleId, (item.customer || '').replace(/[^0-9a-zA-Z가-힣]/g, ''), item.note || ''].join('|');
+        return lastIndexByKey.get(key) === idx;
       });
     }
 
