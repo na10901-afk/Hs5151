@@ -1479,7 +1479,7 @@
           const deleteAt = del.toISOString().slice(0, 10);
           const prevPhotos = live.customerPhotos || (live.customerPhoto ? [live.customerPhoto] : []);
           if (prevPhotos.length) {
-            live.previousAccidentPhotos = (live.previousAccidentPhotos || []).concat(prevPhotos.map(src => ({ src, deleteAt })));
+            live.previousAccidentPhotos = (live.previousAccidentPhotos || []).concat(prevPhotos.map(src => ({ src, deleteAt, customer: live.customerName || '', sinceTime: live.sinceTime || '' })));
           }
           live.customerPhotos = [];
           live.customerPhoto = '';
@@ -1601,7 +1601,7 @@
                   </div>
                   <h3 class="text-base font-extrabold leading-tight drop-shadow mt-1 truncate">${escapeHtml(car.name)}</h3>
                 </div>
-                <button type="button" onclick="${car.status === 'lent_out' ? `viewAccidentPhotos('${car.id}', '${escapeHtml(car.customerName || '')}')` : `openCarDetailModal('${car.id}')`}" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 backdrop-blur-md text-white text-[11px] font-bold border border-white/25 transition cursor-pointer" title="${car.status === 'lent_out' ? '고객차 사고사진 및 동의서 보기' : '차량명·번호판·사진 수정'}">
+                <button type="button" onclick="${car.status === 'lent_out' ? `viewAccidentPhotos('${car.id}', '${escapeHtml(car.customerName || '')}', 'current')` : `openCarDetailModal('${car.id}')`}" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 backdrop-blur-md text-white text-[11px] font-bold border border-white/25 transition cursor-pointer" title="${car.status === 'lent_out' ? '고객차 사고사진 및 동의서 보기' : '차량명·번호판·사진 수정'}">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>
                   ${car.status === 'lent_out' ? '고객차사진' : '수정'}
                 </button>
@@ -1807,11 +1807,19 @@
       }, { passive: true });
     }
 
-    function viewAccidentPhotos(carId, customerName) {
+    function viewAccidentPhotos(carId, customerName, mode) {
       const car = state.vehicles.find(v => v.id === carId);
       if (!car) return;
-      const current = car.customerPhotos || (car.customerPhoto ? [car.customerPhoto] : []);
-      const previous = car.previousAccidentPhotos || [];
+      const allCurrent = car.customerPhotos || (car.customerPhoto ? [car.customerPhoto] : []);
+      const allPrevious = car.previousAccidentPhotos || [];
+      let current = [], previous = [];
+      if (mode === 'current') {
+        current = allCurrent;
+      } else if (customerName && car.status === 'lent_out' && (car.customerName || '') === customerName) {
+        current = allCurrent;
+      } else {
+        previous = allPrevious.filter(ph => !ph.customer || ph.customer === customerName);
+      }
       openModal(`
         <div class="p-5 space-y-4">
           <div class="flex items-start justify-between gap-3">
@@ -2515,7 +2523,7 @@ function doPost(e) {
           const deleteAt = del.toISOString().slice(0, 10);
           const prevPhotos = car.customerPhotos || (car.customerPhoto ? [car.customerPhoto] : []);
           if (prevPhotos.length) {
-            car.previousAccidentPhotos = (car.previousAccidentPhotos || []).concat(prevPhotos.map(src => ({ src, deleteAt })));
+            car.previousAccidentPhotos = (car.previousAccidentPhotos || []).concat(prevPhotos.map(src => ({ src, deleteAt, customer: car.customerName || '', sinceTime: car.sinceTime || '' })));
           }
           car.customerPhotos = [];
           car.customerPhoto = '';
