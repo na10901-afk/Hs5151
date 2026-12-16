@@ -1335,8 +1335,8 @@
       const items = [
         { key: 'all', label: '전체 차량', count: total, unit: '대', color: 'bg-white border-slate-200 text-slate-900', dot: 'bg-slate-800' },
         { key: 'in_shop', label: '공장 내 대기', count: inShop, unit: '대', color: 'bg-emerald-50 border-emerald-200 text-emerald-900', dot: 'bg-emerald-500' },
-        { key: 'parked_outside', label: '외부 주차', count: outside, unit: '대', color: 'bg-amber-50 border-amber-200 text-amber-900', dot: 'bg-amber-500' },
         { key: 'lent_out', label: '고객 대차 중', count: lent, unit: '대', color: 'bg-blue-50 border-blue-200 text-blue-900', dot: 'bg-blue-500' },
+        { key: 'parked_outside', label: '외부 주차', count: outside, unit: '대', color: 'bg-amber-50 border-amber-200 text-amber-900', dot: 'bg-amber-500' },
         { key: 'alerts', label: '소모품 점검', count: needMaint, unit: '대', color: 'bg-rose-50 border-rose-200 text-rose-900', dot: 'bg-rose-500' }
       ];
 
@@ -1366,8 +1366,8 @@
       const filters = [
         { key: 'all', label: '전체' },
         { key: 'in_shop', label: '🏢 공장 내' },
-        { key: 'parked_outside', label: '🅿️ 외부 주차' },
         { key: 'lent_out', label: '🚗 대차 중' },
+        { key: 'parked_outside', label: '🅿️ 외부 주차' },
         { key: 'alerts', label: '🔧 소모품 임박' }
       ];
       document.getElementById('filterPills').innerHTML = filters.map(f => `
