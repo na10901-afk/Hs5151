@@ -1436,7 +1436,6 @@
       if (!car) return;
       car.reserved = !!checked;
       car.updatedBy = state.currentStaff;
-      state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: car.id, type: 'service', timestamp: getNowLocalInput(), location: car.locationNote || '공장 내', customer: '', staff: state.currentStaff, note: checked ? '예약 표시' : '예약 해제' });
       saveState();
       renderAll();
       showToast(checked ? '예약으로 표시했습니다.' : '예약을 해제했습니다.');
@@ -1843,6 +1842,7 @@
 
       const q = (document.getElementById('timelineSearch')?.value || '').trim().toLowerCase().replace(/\s/g, '');
       const filtered = state.timeline
+        .filter(item => !(item.type === 'service' && ['예약 표시','예약 해제'].includes((item.note || '').trim())))
         .filter(item => (vFilter === 'all' || item.vehicleId === vFilter) && (tFilter === 'all' || item.type === tFilter))
         .filter(item => {
           if (!q) return true;
@@ -1882,7 +1882,7 @@
                     <span class="text-[11px] font-medium text-slate-500">${formatDateTimeShort(item.timestamp)} · ${escapeHtml(item.staff || '-')}</span>
                   </div>
                   <div class="text-xs text-slate-700 flex flex-wrap gap-x-4 gap-y-1">
-                    ${item.location ? `<span>📍 장소: <strong>${escapeHtml(item.location)}</strong></span>` : ''}
+                    ${item.location && item.type !== 'service' ? `<span>📍 장소: <strong>${escapeHtml(item.location)}</strong></span>` : ''}
                     ${item.customer ? `<span>👤 고객: <strong>${customerWithPhoneHtml(item.customer)}</strong></span>` : ''}
                     ${item.type === 'lent_out' && car && item.customer && ((car.customerPhotos && car.customerPhotos.length) || car.customerPhoto || (car.previousAccidentPhotos && car.previousAccidentPhotos.length)) ? `<button type="button" onclick="viewAccidentPhotos('${car.id}', '${escapeHtml((item.customer || '').replace(/\s*\(.*\)$/, ''))}')" class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[11px] font-bold cursor-pointer">사진 보기</button>` : ''}
                   </div>
