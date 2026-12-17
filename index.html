@@ -1452,6 +1452,17 @@
       showToast(checked ? '고장으로 표시했습니다.' : '고장 표시를 해제했습니다.');
     }
 
+    function saveFaultDetail(carId, value) {
+      const car = state.vehicles.find(v => v.id === carId);
+      if (!car) return;
+      car.faultDetail = value.trim();
+      if (car.faultDetail) car.fault = true;
+      car.updatedBy = state.currentStaff;
+      saveState();
+      renderAll();
+      showToast('고장 내용을 저장했습니다.');
+    }
+
     function applyReturnMemo(car, memoText) {
       const memo = (memoText || '').trim();
       if (!memo) return;
@@ -2667,13 +2678,7 @@ function doPost(e) {
 
           <!-- Consumables -->
           <div class="space-y-2.5">
-            <div class="flex items-center justify-between">
-              <h4 class="text-xs font-bold text-slate-700">소모품 교체/점검 날짜 관리</h4>
-              <label class="flex items-center gap-1.5 cursor-pointer select-none">
-                <input type="checkbox" ${car.fault ? 'checked' : ''} onchange="toggleFault('${car.id}', this.checked)" class="w-4 h-4 accent-red-600 cursor-pointer" />
-                <span class="text-xs font-bold ${car.fault ? 'text-red-600' : 'text-slate-700'}">고장</span>
-              </label>
-            </div>
+            <h4 class="text-xs font-bold text-slate-700">소모품 교체/점검 날짜 관리</h4>
             ${CONSUMABLE_TYPES.map(ct => {
               const item = car.consumables?.[ct.key] || (ct.key === 'insurance' ? { insurer: '', lastDate: '', nextDate: '' } : { lastDate: TODAY_STR, nextDate: addDays(TODAY_STR, ct.cycleDays) });
               const st = getConsumableStatus(item.nextDate);
@@ -2696,6 +2701,14 @@ function doPost(e) {
                       <input type="date" value="${item.nextDate || ''}" onchange="updateConsumableDate('${car.id}', '${ct.key}', 'nextDate', this.value)" class="w-full mt-0.5 px-2 py-1.5 border border-slate-200 rounded-lg text-xs" />
                     </div>
                   </div>
+                  ${ct.key === 'inspection' ? `
+                  <div class="flex items-center gap-2 pt-1">
+                    <label class="flex items-center gap-1.5 cursor-pointer select-none shrink-0">
+                      <input type="checkbox" ${car.fault ? 'checked' : ''} onchange="toggleFault('${car.id}', this.checked)" class="w-4 h-4 accent-red-600 cursor-pointer" />
+                      <span class="text-xs font-bold ${car.fault ? 'text-red-600' : 'text-slate-700'}">고장</span>
+                    </label>
+                    <input type="text" value="${escapeHtml(car.faultDetail || '')}" placeholder="뭐가 고장났는지 적어주세요" onchange="saveFaultDetail('${car.id}', this.value)" class="flex-1 px-2 py-1.5 border border-red-200 rounded-lg text-xs" />
+                  </div>` : ''}
                   ${ct.key === 'insurance' ? `
                   <div class="text-xs">
                     <span class="text-[11px] text-slate-500">가입 보험사</span>
