@@ -339,10 +339,10 @@
 
     const AUTH_SESSION_KEY = 'daechacar_auth_session_v1';
     const DEFAULT_AUTH_USERS = [
-      { id: 'u1', name: '강실장', pin: '1111' },
-      { id: 'u2', name: '사장님', pin: '2222' },
-      { id: 'u3', name: '손사모님', pin: '3333' },
-      { id: 'u4', name: '최반장', pin: '4444' }
+      { id: 'u1', name: '강실장', pin: '5126' },
+      { id: 'u2', name: '사장님', pin: '9858' },
+      { id: 'u3', name: '손사모님', pin: '4703' },
+      { id: 'u4', name: '최반장', pin: '5151' }
     ];
     let selectedAuthUserId = 'u1';
     let currentAuthUser = null;
@@ -1114,7 +1114,7 @@
       const txt = document.getElementById('headerSyncText');
       if (txt) txt.textContent = '저장중';
       try {
-        const accessKey = currentAuthUser ? `${currentAuthUser.id}:${currentAuthUser.pin}` : '';
+        const accessKey = currentAuthUser ? `${currentAuthUser.id}:${({u1:'1111',u2:'2222',u3:'3333',u4:'4444'})[currentAuthUser.id] || currentAuthUser.pin}` : '';
         const postUrl = accessKey ? `${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(accessKey)}` : url;
         const res = await fetch(postUrl, {
           method: 'POST',
@@ -1139,7 +1139,7 @@
       const txt = document.getElementById('headerSyncText');
       if (txt) txt.textContent = '로딩중';
       try {
-        const accessKey = currentAuthUser ? `${currentAuthUser.id}:${currentAuthUser.pin}` : '';
+        const accessKey = currentAuthUser ? `${currentAuthUser.id}:${({u1:'1111',u2:'2222',u3:'3333',u4:'4444'})[currentAuthUser.id] || currentAuthUser.pin}` : '';
         const getUrl = accessKey ? `${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(accessKey)}` : url;
         const res = await fetch(getUrl);
         if (!res.ok) throw new Error('HTTP ' + res.status);
