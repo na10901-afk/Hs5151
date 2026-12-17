@@ -1425,9 +1425,18 @@
         return true;
       }).sort((a, b) => {
         const lastPlates = ['317저6807', '55도0336'];
-        const aLast = a.status === 'in_shop' && lastPlates.includes((a.plate || '').replace(/\s/g, '')) ? 1 : 0;
-        const bLast = b.status === 'in_shop' && lastPlates.includes((b.plate || '').replace(/\s/g, '')) ? 1 : 0;
-        return aLast - bLast;
+        const rank = car => {
+          if (car.status === 'in_shop' && lastPlates.includes((car.plate || '').replace(/\s/g, ''))) return 3;
+          if (car.status === 'in_shop') return 0;
+          if (car.status === 'lent_out') return 1;
+          return 2;
+        };
+        const d = rank(a) - rank(b);
+        if (d) return d;
+        if (a.status === 'lent_out' && b.status === 'lent_out') {
+          return (a.expectedReturn || '9999-12-31').localeCompare(b.expectedReturn || '9999-12-31');
+        }
+        return 0;
       });
     }
 
