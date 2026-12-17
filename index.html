@@ -1539,6 +1539,29 @@
       });
     }
 
+    let lastPhotoTap = { id: '', time: 0 };
+    function photoDoubleTap(carId) {
+      const now = Date.now();
+      if (lastPhotoTap.id === carId && now - lastPhotoTap.time < 400) {
+        lastPhotoTap = { id: '', time: 0 };
+        const car = state.vehicles.find(v => v.id === carId);
+        if (!car) return;
+        openModal(`
+          <div class="p-5 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+              <h3 class="text-base font-black text-slate-900">${escapeHtml(car.name)} ${escapeHtml(car.plate)}</h3>
+              <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 cursor-pointer">✕</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="openStatusModal('${car.id}', 'parked_outside')" class="px-3 py-3 rounded-xl bg-amber-500 text-white text-sm font-bold cursor-pointer">외부주차</button>
+              <button type="button" onclick="openStatusModal('${car.id}', 'lent_out')" class="px-3 py-3 rounded-xl bg-blue-600 text-white text-sm font-bold cursor-pointer">대차출고</button>
+            </div>
+          </div>`);
+      } else {
+        lastPhotoTap = { id: carId, time: now };
+      }
+    }
+
     function renderCards() {
       const list = getFilteredVehicles();
       const grid = document.getElementById('cardsGrid');
@@ -1619,7 +1642,7 @@
 
         return `
           <article class="vehicle-card bg-white rounded-2xl border ${meta.border} shadow-xs overflow-hidden flex flex-col">
-            <div class="status-img-wrap h-44 bg-slate-200">
+            <div class="status-img-wrap h-44 bg-slate-200" ${car.status === 'in_shop' ? `onclick="photoDoubleTap('${car.id}')"` : ''}>
               <img src="${photoSrc}" alt="${escapeHtml(car.name)}" class="w-full h-full object-cover" />
               <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-900/15 to-black/25"></div>
               <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
