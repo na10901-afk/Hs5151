@@ -1488,14 +1488,14 @@
 
     function returnVehicle(carId) {
       const car = state.vehicles.find(v => v.id === carId);
-      if (!car || car.status !== 'lent_out') return;
+      if (!car || !['lent_out','parked_outside'].includes(car.status)) return;
       const presets = getPresets('in_shop');
       openModal(`
         <div class="p-5 space-y-4">
           <div class="flex items-start justify-between gap-3">
             <div>
-              <h3 class="text-base font-black text-slate-900">${escapeHtml(car.name)} ${escapeHtml(car.plate)} 반납</h3>
-              <p class="text-xs text-slate-500 mt-1">위치를 고르면 공장내 대기로 바뀌고 반납시간이 자동 적용돼요.</p>
+              <h3 class="text-base font-black text-slate-900">${escapeHtml(car.name)} ${escapeHtml(car.plate)} ${car.status === 'parked_outside' ? '빠른입고' : '반납'}</h3>
+              <p class="text-xs text-slate-500 mt-1">위치를 고르면 공장내 대기로 바뀌고 시간이 자동 적용돼요.</p>
             </div>
             <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 cursor-pointer">✕</button>
           </div>
@@ -1641,9 +1641,9 @@
                   </div>
                   <h3 class="text-base font-extrabold leading-tight drop-shadow mt-1 truncate">${escapeHtml(car.name)}</h3>
                 </div>
-                <button type="button" onclick="${car.status === 'lent_out' ? `viewAccidentPhotos('${car.id}', '${escapeHtml(car.customerName || '')}', 'current')` : `openCarDetailModal('${car.id}')`}" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 backdrop-blur-md text-white text-[11px] font-bold border border-white/25 transition cursor-pointer" title="${car.status === 'lent_out' ? '고객차 사고사진 및 동의서 보기' : '차량명·번호판·사진 수정'}">
+                <button type="button" onclick="${car.status === 'lent_out' ? `viewAccidentPhotos('${car.id}', '${escapeHtml(car.customerName || '')}', 'current')` : car.status === 'parked_outside' ? `returnVehicle('${car.id}')` : `openCarDetailModal('${car.id}')`}" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 backdrop-blur-md text-white text-[11px] font-bold border border-white/25 transition cursor-pointer" title="${car.status === 'lent_out' ? '고객차 사고사진 및 동의서 보기' : '차량명·번호판·사진 수정'}">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>
-                  ${car.status === 'lent_out' ? '고객차사진' : '수정'}
+                  ${car.status === 'lent_out' ? '고객차사진' : car.status === 'parked_outside' ? '빠른입고' : '수정'}
                 </button>
               </div>
             </div>
