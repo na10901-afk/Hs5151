@@ -2838,7 +2838,13 @@ function doPost(e) {
       if (!car) return;
       if (!car.consumables) car.consumables = {};
       if (!car.consumables[key]) car.consumables[key] = { lastDate: '', nextDate: '' };
+      const oldVal = car.consumables[key][field] || '';
       car.consumables[key][field] = val;
+      if (oldVal !== val) {
+        const ct = CONSUMABLE_TYPES.find(c => c.key === key);
+        const fieldLabel = { lastDate: key === 'insurance' ? '보험 가입일' : '최근 교체/점검일', nextDate: key === 'insurance' ? '보험 만기일' : '다음 예정일', insurer: '가입 보험사', age: '보험 연령' }[field] || field;
+        state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: car.id, type: 'service', timestamp: getNowLocalInput(), location: '', customer: '', staff: state.currentStaff, note: `${ct?.label || key} ${fieldLabel} 변경: ${oldVal || '없음'} → ${val || '없음'}` });
+      }
       saveState();
       renderAll();
       showToast('소모품·보험 정보가 수정되었습니다.');
