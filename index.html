@@ -1584,10 +1584,13 @@
                 ${car.returnedAt ? `<span>반납시간: ${formatDateTimeShort(car.returnedAt)}</span>` : ''}
                 <span>담당: ${escapeHtml(car.updatedBy || '-')}</span>
               </div>
-              <label class="flex items-center gap-2 pt-1 cursor-pointer select-none">
-                <input type="checkbox" ${car.reserved ? 'checked' : ''} onchange="toggleReserved('${car.id}', this.checked)" class="w-4 h-4 accent-red-600 cursor-pointer" />
-                <span class="font-bold ${car.reserved ? 'text-red-600' : 'text-emerald-900'}">예약</span>
-              </label>
+              <div class="flex items-center justify-between pt-1">
+                <label class="flex items-center gap-2 cursor-pointer select-none">
+                  <input type="checkbox" ${car.reserved ? 'checked' : ''} onchange="toggleReserved('${car.id}', this.checked)" class="w-4 h-4 accent-red-600 cursor-pointer" />
+                  <span class="font-bold ${car.reserved ? 'text-red-600' : 'text-emerald-900'}">예약</span>
+                </label>
+                ${car.consumables?.insurance?.age ? `<span class="font-bold text-emerald-900">${escapeHtml(car.consumables.insurance.age)}</span>` : ''}
+              </div>
             </div>
           `;
         }
@@ -2713,6 +2716,10 @@ function doPost(e) {
                   <div class="text-xs">
                     <span class="text-[11px] text-slate-500">가입 보험사</span>
                     <input type="text" value="${escapeHtml(item.insurer || '')}" placeholder="예: 삼성화재, 현대해상, DB손해보험" onchange="updateConsumableDate('${car.id}', 'insurance', 'insurer', this.value)" class="w-full mt-0.5 px-2 py-1.5 border border-slate-200 rounded-lg text-xs" />
+                  </div>
+                  <div class="text-xs">
+                    <span class="text-[11px] text-slate-500">보험 연령 (적은 그대로 표시)</span>
+                    <input type="text" value="${escapeHtml(item.age || '')}" placeholder="예: 만26세" onchange="updateConsumableDate('${car.id}', 'insurance', 'age', this.value)" class="w-full mt-0.5 px-2 py-1.5 border border-slate-200 rounded-lg text-xs" />
                   </div>` : ''}
                 </div>
               `;
