@@ -2358,7 +2358,24 @@ function doPost(e) {
         state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: car.id, type: 'lent_out', timestamp: car.sinceTime, location: '', customer: '', staff: state.currentStaff, note: '반납예정 ' + formatDateOnly(car.expectedReturn) });
         saveState();
         renderAll();
+        closeModal();
         showToast('대차출고로 넘어갔어요. 대차출고 버튼을 다시 눌러 정보를 입력하세요.');
+        return;
+      }
+      if (car.status === 'in_shop' && targetStatus === 'parked_outside') {
+        car.status = 'parked_outside';
+        car.sinceTime = getNowLocalInput();
+        car.customerName = '';
+        car.customerPhone = '';
+        car.locationNote = '';
+        car.returnedAt = '';
+        car.reserved = false;
+        car.preReserve = '';
+        state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: car.id, type: 'parked_outside', timestamp: car.sinceTime, location: '', customer: '', staff: state.currentStaff, note: '' });
+        saveState();
+        renderAll();
+        closeModal();
+        showToast('외부주차로 넘어갔어요. 외부주차 버튼을 다시 눌러 위치를 입력하세요.');
         return;
       }
       const meta = STATUS_META[targetStatus];
