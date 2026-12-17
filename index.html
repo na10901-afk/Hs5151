@@ -1447,6 +1447,7 @@
       if (!car) return;
       car.fault = !!checked;
       car.updatedBy = state.currentStaff;
+      state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: car.id, type: 'service', timestamp: getNowLocalInput(), location: '', customer: '', staff: state.currentStaff, note: checked ? '고장 표시' + (car.faultDetail ? ': ' + car.faultDetail : '') : '고장 표시 해제' });
       saveState();
       renderAll();
       showToast(checked ? '고장으로 표시했습니다.' : '고장 표시를 해제했습니다.');
@@ -1455,8 +1456,10 @@
     function saveFaultDetail(carId, value) {
       const car = state.vehicles.find(v => v.id === carId);
       if (!car) return;
+      const oldDetail = car.faultDetail || '';
       car.faultDetail = value.trim();
       if (car.faultDetail) car.fault = true;
+      if (oldDetail !== car.faultDetail) state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: car.id, type: 'service', timestamp: getNowLocalInput(), location: '', customer: '', staff: state.currentStaff, note: '고장 내용 변경: ' + (oldDetail || '없음') + ' → ' + (car.faultDetail || '없음') });
       car.updatedBy = state.currentStaff;
       saveState();
       renderAll();
