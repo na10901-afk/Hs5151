@@ -1425,11 +1425,13 @@
         return true;
       }).sort((a, b) => {
         const lastPlates = ['317저6807', '55도0336'];
+        const lowPlates = ['89주5927', '65서6093'];
         const rank = car => {
-          if (car.status === 'in_shop' && lastPlates.includes((car.plate || '').replace(/\s/g, ''))) return 3;
+          if (car.status === 'in_shop' && lastPlates.includes((car.plate || '').replace(/\s/g, ''))) return 4;
+          if (car.status === 'in_shop' && lowPlates.includes((car.plate || '').replace(/\s/g, ''))) return 1;
           if (car.status === 'in_shop') return 0;
-          if (car.status === 'lent_out') return 1;
-          return 2;
+          if (car.status === 'lent_out') return 2;
+          return 3;
         };
         const d = rank(a) - rank(b);
         if (d) return d;
