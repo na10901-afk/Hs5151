@@ -1995,10 +1995,10 @@
       const q = (document.getElementById('timelineSearch')?.value || '').trim().toLowerCase().replace(/\s/g, '');
       const latestInShopIds = new Set(); const seenInShopVehicles = new Set();
       [...state.timeline].sort((a,b)=>(b.timestamp||'').localeCompare(a.timestamp||'')).forEach(item => {
-        if (item.type === 'in_shop' && !seenInShopVehicles.has(item.vehicleId)) { seenInShopVehicles.add(item.vehicleId); latestInShopIds.add(item.id + '|' + item.vehicleId); }
+        if ((item.type === 'in_shop' || item.type === 'parked_outside') && !seenInShopVehicles.has(item.type + '|' + item.vehicleId)) { seenInShopVehicles.add(item.type + '|' + item.vehicleId); latestInShopIds.add(item.id + '|' + item.vehicleId); }
       });
       const filtered = state.timeline
-        .filter(item => item.type !== 'in_shop' || latestInShopIds.has(item.id + '|' + item.vehicleId))
+        .filter(item => (item.type !== 'in_shop' && item.type !== 'parked_outside') || latestInShopIds.has(item.id + '|' + item.vehicleId))
         .filter(item => !(item.type === 'service' && ['예약 표시','예약 해제'].includes((item.note || '').trim())))
         .filter(item => (vFilter === 'all' || item.vehicleId === vFilter) && (tFilter === 'all' || item.type === tFilter))
         .filter(item => {
