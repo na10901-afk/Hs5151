@@ -1640,7 +1640,7 @@
                 <span>주차시각: ${formatDateTimeShort(car.sinceTime)}</span>
                 <span>담당: ${escapeHtml(car.updatedBy || '-')}</span>
               </div>
-              ${(car.customerCar || car.repairDue) ? `<div class="text-amber-900 text-sm font-bold">수리차: ${escapeHtml(car.customerCar || '-')} · 수리완료예정: ${car.repairDue ? formatDateOnly(car.repairDue) : '-'}</div>` : ''}
+              ${(car.customerCar || car.repairDue) ? `<div class="text-amber-900 text-sm font-bold flex items-center justify-between gap-2"><span>수리차: ${escapeHtml(car.customerCar || '-')}</span><span>수리완료예정: ${car.repairDue ? formatDateOnly(car.repairDue) : '-'}</span></div>` : ''}
             </div>
           `;
         } else {
