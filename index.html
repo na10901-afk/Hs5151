@@ -1536,7 +1536,7 @@
           live.customerName = '';
           live.customerPhone = '';
           live.status = 'in_shop';
-          if (live.preReserve) live.reserved = true;
+          live.reserved = !!live.preReserve;
           live.returnedAt = now;
           live.sinceTime = now;
           live.expectedReturn = '';
@@ -2658,6 +2658,7 @@ function doPost(e) {
           return;
         }
 
+        if (car.status !== targetStatus) car.reserved = false;
         if (car.status === 'in_shop' && targetStatus !== 'in_shop' && car.memo && !car.memo.startsWith('반납예정')) car.shopMemo = car.memo;
         car.status = targetStatus;
         car.locationNote = locationNote;
@@ -2694,7 +2695,7 @@ function doPost(e) {
           car.expectedReturn = '';
         }
 
-        if (targetStatus === 'in_shop') { applyReturnMemo(car, memo || car.memo); if (!memo) car.memo = car.shopMemo || ''; if (car.preReserve) car.reserved = true; }
+        if (targetStatus === 'in_shop') { applyReturnMemo(car, memo || car.memo); if (!memo) car.memo = car.shopMemo || ''; car.reserved = !!car.preReserve; }
         state.timeline.unshift({
           id: 'tl-' + Date.now(),
           vehicleId: car.id,
