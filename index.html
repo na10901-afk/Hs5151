@@ -1264,7 +1264,7 @@
       window._toastTimer = setTimeout(() => {
         toast.classList.add('hidden');
         toast.classList.remove('flex');
-      }, ms || 4000);
+      }, ms || 1000);
     }
 
     function diffDaysFromToday(dateStr) {
@@ -1466,7 +1466,7 @@
       car.updatedBy = state.currentStaff;
       saveState();
       renderAll();
-      showToast(checked ? '예약으로 표시했습니다.' : '예약을 해제했습니다.');
+      showToast(checked ? '예약으로 표시했습니다.' : '예약을 해제했습니다.', 1000);
     }
 
     function toggleFault(carId, checked) {
