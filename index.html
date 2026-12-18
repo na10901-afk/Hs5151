@@ -1695,7 +1695,7 @@
                   <span class="font-semibold ${earliest && earliest.diff <= 14 ? 'text-rose-600' : 'text-slate-700'}">${escapeHtml(nextMaintText)}</span>
                 </div>` : ''}
 
-                ${car.preReserve ? `<p class="text-xs font-bold text-red-600 bg-red-50 rounded-xl px-2.5 py-1.5 border border-red-100">선예약: ${escapeHtml(car.preReserve)}</p>` : (car.memo ? `<p class="text-xs text-slate-600 bg-slate-50 rounded-xl px-2.5 py-1.5 border border-slate-100">💬 ${escapeHtml(car.memo)}</p>` : '')}
+                ${car.preReserve ? `<p class="text-xs font-bold text-red-600 bg-red-50 rounded-xl px-2.5 py-1.5 border border-red-100">선예약: ${escapeHtml(car.preReserve)}</p>` : (car.status === 'in_shop' ? `<p class="text-xs text-slate-600 bg-slate-50 rounded-xl px-2.5 py-1.5 border border-slate-100">🔧 ${CONSUMABLE_TYPES.map(ct => { const nd = car.consumables?.[ct.key]?.nextDate; const diff = nd ? diffDaysFromToday(nd) : null; return ct.label.replace(' 점검/교체','').replace('·에어컨필터','') + ' ' + (diff === null ? '-' : diff < 0 ? '만료' : 'D-' + diff); }).join(' · ')}</p>` : (car.memo ? `<p class="text-xs text-slate-600 bg-slate-50 rounded-xl px-2.5 py-1.5 border border-slate-100">💬 ${escapeHtml(car.memo)}</p>` : ''))}
               </div>
 
               <div class="pt-2 border-t border-slate-100 grid grid-cols-4 gap-1.5">
