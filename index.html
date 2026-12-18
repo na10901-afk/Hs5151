@@ -1539,6 +1539,7 @@
           live.locationNote = btn.dataset.returnLocation;
           live.updatedBy = state.currentStaff;
           applyReturnMemo(live, live.memo);
+          live.memo = live.shopMemo || '';
           state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: live.id, type: 'in_shop', timestamp: now, location: live.locationNote, customer, staff: state.currentStaff, note: '반납' });
           closeModal();
           saveState();
@@ -2606,6 +2607,7 @@ function doPost(e) {
           return;
         }
 
+        if (car.status === 'in_shop' && targetStatus !== 'in_shop' && car.memo && !car.memo.startsWith('반납예정')) car.shopMemo = car.memo;
         car.status = targetStatus;
         car.locationNote = locationNote;
         if (targetStatus === 'lent_out') {
@@ -2641,7 +2643,7 @@ function doPost(e) {
           car.expectedReturn = '';
         }
 
-        if (targetStatus === 'in_shop') { applyReturnMemo(car, memo || car.memo); if (car.preReserve) car.reserved = true; }
+        if (targetStatus === 'in_shop') { applyReturnMemo(car, memo || car.memo); if (!memo) car.memo = car.shopMemo || ''; if (car.preReserve) car.reserved = true; }
         state.timeline.unshift({
           id: 'tl-' + Date.now(),
           vehicleId: car.id,
