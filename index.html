@@ -1246,7 +1246,7 @@
       syncToSheet(true);
     }
 
-    function showToast(msg) {
+    function showToast(msg, ms) {
       const toast = document.getElementById('toast');
       toast.textContent = msg;
       toast.classList.remove('hidden');
@@ -1255,7 +1255,7 @@
       window._toastTimer = setTimeout(() => {
         toast.classList.add('hidden');
         toast.classList.remove('flex');
-      }, 4000);
+      }, ms || 4000);
     }
 
     function diffDaysFromToday(dateStr) {
@@ -2359,7 +2359,7 @@ function doPost(e) {
         saveState();
         renderAll();
         closeModal();
-        showToast('대차출고로 넘어갔어요. 대차출고 버튼을 다시 눌러 정보를 입력하세요.');
+        showToast(car.plate + ' ' + car.name + ' 대차출고로 넘어갔어요', 2000);
         return;
       }
       if (car.status === 'in_shop' && targetStatus === 'parked_outside') {
@@ -2375,7 +2375,7 @@ function doPost(e) {
         saveState();
         renderAll();
         closeModal();
-        showToast('외부주차로 넘어갔어요. 외부주차 버튼을 다시 눌러 위치를 입력하세요.');
+        showToast(car.plate + ' ' + car.name + ' 외부주차로 넘어갔어요', 2000);
         return;
       }
       const meta = STATUS_META[targetStatus];
