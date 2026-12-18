@@ -1923,7 +1923,7 @@
       let added = 0;
       for (const file of Array.from(input.files || [])) {
         if (car.parkingPhotos.length >= 6) break;
-        try { car.parkingPhotos.push(await compressImageFile(file, 560, 0.65)); added++; } catch (e) {}
+        try { car.parkingPhotos.push(await compressImageFile(file, 480, 0.5)); added++; } catch (e) {}
       }
       saveState(); renderAll();
       showToast('주차사진 ' + added + '장을 추가했어요.');
@@ -1972,7 +1972,7 @@
       const photos = Array.isArray(car.customerPhotos) ? [...car.customerPhotos] : (car.customerPhoto ? [car.customerPhoto] : []);
       let added = 0;
       for (const file of files.slice(0, Math.max(0, 6 - photos.length))) {
-        try { photos.push(await compressImageFile(file, 560, 0.65)); added++; } catch (e) {}
+        try { photos.push(await compressImageFile(file, 480, 0.5)); added++; } catch (e) {}
       }
       if (!added) { showToast('사진은 최대 6장까지예요.'); return; }
       car.customerPhotos = photos;
@@ -2595,7 +2595,7 @@ function doPost(e) {
                   foundAddress = await reverseGeocodeKo(exif.lat, exif.lon);
                 }
               }
-              stAccidentPhotos.push(await compressImageFile(file, 560, 0.65));
+              stAccidentPhotos.push(await compressImageFile(file, 480, 0.5));
             } catch (err) {}
           }
           renderStAccidentGrid();
