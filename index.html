@@ -1567,6 +1567,11 @@
               <button type="button" onclick="openStatusModal('${car.id}', 'lent_out')" class="aspect-square rounded-2xl bg-blue-600 text-white text-lg font-extrabold cursor-pointer">대차출고</button>
             </div>
           </div>`);
+        const bd = document.getElementById('modalBackdrop');
+        bd.classList.remove('items-end'); bd.classList.add('items-center','p-4');
+        const btns = document.querySelectorAll('#modalContent button');
+        btns.forEach(b => { b.style.pointerEvents = 'none'; });
+        setTimeout(() => btns.forEach(b => { b.style.pointerEvents = ''; }), 500);
       } else {
         lastPhotoTap = { id: carId, time: now };
       }
