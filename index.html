@@ -1444,6 +1444,10 @@
         };
         const d = rank(a) - rank(b);
         if (d) return d;
+        if (a.status === 'in_shop' && b.status === 'in_shop') {
+          const cd = vehicleClassRank(a) - vehicleClassRank(b);
+          if (cd) return cd;
+        }
         if (a.status === 'lent_out' && b.status === 'lent_out') {
           return (a.expectedReturn || '9999-12-31').localeCompare(b.expectedReturn || '9999-12-31');
         }
@@ -1576,6 +1580,18 @@
       } else {
         lastPhotoTap = { id: carId, time: now };
       }
+    }
+
+    function vehicleClassRank(car) {
+      const plate = (car.plate || '').replace(/\s/g, '');
+      if (['317저6807', '55도0336', '64주1339'].includes(plate)) return 9;
+      const name = car.name || '';
+      if (/모닝|레이|스파크|캐스퍼/.test(name)) return 0;
+      if (/아반떼|K3|크루즈|셀토스/.test(name)) return 1;
+      if (/K5|쏘나타/.test(name)) return 2;
+      if (/포터/.test(name)) return 3;
+      if (/K7|K8|그랜저/.test(name)) return 4;
+      return 5;
     }
 
     function renderCards() {
@@ -1935,7 +1951,7 @@
       const vFilterEl = document.getElementById('timelineVehicleFilter');
       const prevV = vFilterEl.value;
       vFilterEl.innerHTML = `<option value="all">전체 차량 (${state.vehicles.length}대)</option>` +
-        state.vehicles.map(v => `<option value="${v.id}" ${prevV === v.id ? 'selected' : ''}>${escapeHtml(v.name)} (${escapeHtml(v.plate)})</option>`).join('');
+        [...state.vehicles].sort((a,b)=>vehicleClassRank(a)-vehicleClassRank(b)).map(v => `<option value="${v.id}" ${prevV === v.id ? 'selected' : ''}>${escapeHtml(v.name)} (${escapeHtml(v.plate)})</option>`).join('');
 
       const vFilter = vFilterEl.value;
       const tFilter = document.getElementById('timelineTypeFilter').value;
