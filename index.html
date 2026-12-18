@@ -1977,10 +1977,10 @@
       if (!car || !files.length) return;
       const photos = Array.isArray(car.customerPhotos) ? [...car.customerPhotos] : (car.customerPhoto ? [car.customerPhoto] : []);
       let added = 0;
-      for (const file of files.slice(0, Math.max(0, 6 - photos.length))) {
+      for (const file of files.slice(0, Math.max(0, Math.min(6 - photos.length, 65 - totalPhotoCount())))) {
         try { photos.push(await compressImageFile(file, 720, 0.62)); added++; } catch (e) {}
       }
-      if (!added) { showToast('사진은 최대 6장까지예요.'); return; }
+      if (!added) { showToast(totalPhotoCount() >= 65 ? '사진은 최대 65장까지예요.' : '사진은 최대 6장까지예요.'); return; }
       car.customerPhotos = photos;
       car.customerPhoto = '';
       saveState();
