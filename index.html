@@ -2359,7 +2359,7 @@ function doPost(e) {
         saveState();
         renderAll();
         closeModal();
-        showToast(car.plate + ' ' + car.name + ' 대차출고로 넘어갔어요', 2000);
+        showToast(car.plate + ' ' + car.name + ' 대차출고로 넘어갔어요', 3000);
         return;
       }
       if (car.status === 'in_shop' && targetStatus === 'parked_outside') {
@@ -2375,7 +2375,7 @@ function doPost(e) {
         saveState();
         renderAll();
         closeModal();
-        showToast(car.plate + ' ' + car.name + ' 외부주차로 넘어갔어요', 2000);
+        showToast(car.plate + ' ' + car.name + ' 외부주차로 넘어갔어요', 3000);
         return;
       }
       const meta = STATUS_META[targetStatus];
