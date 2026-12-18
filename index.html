@@ -1631,9 +1631,9 @@
         } else if (car.status === 'parked_outside') {
           statusDetailHtml = `
             <div class="bg-amber-50/90 border border-amber-100 rounded-xl p-3 space-y-1.5 text-sm">
-              <div class="text-amber-900 font-bold flex items-start gap-1">
-                <span class="shrink-0">🅿️</span>
-                <span>주차 위치: ${escapeHtml(car.locationNote || '외부 위치 미입력')}</span>
+              <div class="text-amber-900 font-bold flex items-start justify-between gap-2">
+                <span class="flex items-start gap-1 min-w-0"><span class="shrink-0">🅿️</span><span>주차 위치: ${escapeHtml(car.locationNote || '외부 위치 미입력')}</span></span>
+                <button type="button" onclick="viewParkingPhotos('${car.id}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500 text-white text-xs font-bold cursor-pointer">📷 주차사진${car.parkingPhotos?.length ? ' ' + car.parkingPhotos.length : ''}</button>
               </div>
               <div class="text-amber-800 flex items-center justify-between text-sm font-bold">
                 <span>주차시각: ${formatDateTimeShort(car.sinceTime)}</span>
@@ -1900,6 +1900,41 @@
         if (Math.abs(dx) < 40) return;
         show(idx + (dx < 0 ? 1 : -1));
       }, { passive: true });
+    }
+
+    function viewParkingPhotos(carId) {
+      const car = state.vehicles.find(v => v.id === carId);
+      if (!car) return;
+      const photos = car.parkingPhotos || [];
+      openModal(`
+        <div class="p-5 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <h3 class="text-base font-black text-slate-900">${escapeHtml(car.name)} ${escapeHtml(car.plate)} 주차사진</h3>
+            <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 cursor-pointer">✕</button>
+          </div>
+          ${photos.length ? `<div class="grid grid-cols-2 gap-2">${photos.map((src, i) => `<div class="relative"><img src="${src}" class="w-full h-36 object-cover rounded-xl" /><button type="button" onclick="deleteParkingPhoto('${car.id}', ${i})" class="absolute top-1 right-1 w-7 h-7 rounded-full bg-red-600 text-white text-xs font-bold cursor-pointer">✕</button></div>`).join('')}</div>` : '<p class="text-sm text-slate-500">아직 주차사진이 없어요.</p>'}
+          <label class="block text-center px-3 py-3 rounded-xl bg-blue-600 text-white text-sm font-bold cursor-pointer">사진 추가<input type="file" accept="image/*" multiple class="hidden" onchange="addParkingPhotos('${car.id}', this)" /></label>
+        </div>`);
+    }
+    async function addParkingPhotos(carId, input) {
+      const car = state.vehicles.find(v => v.id === carId);
+      if (!car) return;
+      car.parkingPhotos = car.parkingPhotos || [];
+      let added = 0;
+      for (const file of Array.from(input.files || [])) {
+        if (car.parkingPhotos.length >= 6) break;
+        try { car.parkingPhotos.push(await compressImageFile(file, 560, 0.65)); added++; } catch (e) {}
+      }
+      saveState(); renderAll();
+      showToast('주차사진 ' + added + '장을 추가했어요.');
+      viewParkingPhotos(carId);
+    }
+    function deleteParkingPhoto(carId, idx) {
+      const car = state.vehicles.find(v => v.id === carId);
+      if (!car) return;
+      (car.parkingPhotos || []).splice(idx, 1);
+      saveState(); renderAll();
+      viewParkingPhotos(carId);
     }
 
     function viewAccidentPhotos(carId, customerName, mode) {
