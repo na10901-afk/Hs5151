@@ -1224,8 +1224,17 @@
         const prev = lastByKey.get(key);
         if (!prev || (item.timestamp || '') >= (prev.timestamp || '')) lastByKey.set(key, item);
       });
+      const bestByTime = new Map();
+      items.forEach(item => {
+        if (item.type !== 'lent_out') return;
+        const key = item.vehicleId + '|' + (item.timestamp || '');
+        const prev = bestByTime.get(key);
+        const score = (item.customer || '').length + (item.location || '').length;
+        if (!prev || score >= ((prev.customer || '').length + (prev.location || '').length)) bestByTime.set(key, item);
+      });
       state.timeline = items.filter(item => {
         if (item.type !== 'lent_out') return true;
+        if (bestByTime.get(item.vehicleId + '|' + (item.timestamp || '')) !== item) return false;
         const rt = returnTimeOf(item);
         if (!rt) return true;
         return lastByKey.get(item.vehicleId + '|' + rt) === item;
