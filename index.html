@@ -1993,7 +1993,12 @@
       const tFilter = document.getElementById('timelineTypeFilter').value;
 
       const q = (document.getElementById('timelineSearch')?.value || '').trim().toLowerCase().replace(/\s/g, '');
+      const latestInShopIds = new Set();
+      [...state.timeline].sort((a,b)=>(b.timestamp||'').localeCompare(a.timestamp||'')).forEach(item => {
+        if (item.type === 'in_shop' && !latestInShopIds.has(item.vehicleId)) latestInShopIds.add(item.id + '|' + item.vehicleId);
+      });
       const filtered = state.timeline
+        .filter(item => item.type !== 'in_shop' || latestInShopIds.has(item.id + '|' + item.vehicleId))
         .filter(item => !(item.type === 'service' && ['예약 표시','예약 해제'].includes((item.note || '').trim())))
         .filter(item => (vFilter === 'all' || item.vehicleId === vFilter) && (tFilter === 'all' || item.type === tFilter))
         .filter(item => {
