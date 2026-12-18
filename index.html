@@ -1544,6 +1544,7 @@
           live.updatedBy = state.currentStaff;
           applyReturnMemo(live, live.memo);
           live.memo = live.shopMemo || '';
+          live.parkingPhotos = [];
           state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: live.id, type: 'in_shop', timestamp: now, location: live.locationNote, customer, staff: state.currentStaff, note: '반납' });
           closeModal();
           saveState();
@@ -2695,7 +2696,7 @@ function doPost(e) {
           car.expectedReturn = '';
         }
 
-        if (targetStatus === 'in_shop') { applyReturnMemo(car, memo || car.memo); if (!memo) car.memo = car.shopMemo || ''; car.reserved = !!car.preReserve; }
+        if (targetStatus === 'in_shop') { applyReturnMemo(car, memo || car.memo); if (!memo) car.memo = car.shopMemo || ''; car.reserved = !!car.preReserve; car.parkingPhotos = []; }
         state.timeline.unshift({
           id: 'tl-' + Date.now(),
           vehicleId: car.id,
