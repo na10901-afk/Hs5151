@@ -1993,9 +1993,9 @@
       const tFilter = document.getElementById('timelineTypeFilter').value;
 
       const q = (document.getElementById('timelineSearch')?.value || '').trim().toLowerCase().replace(/\s/g, '');
-      const latestInShopIds = new Set();
+      const latestInShopIds = new Set(); const seenInShopVehicles = new Set();
       [...state.timeline].sort((a,b)=>(b.timestamp||'').localeCompare(a.timestamp||'')).forEach(item => {
-        if (item.type === 'in_shop' && !latestInShopIds.has(item.vehicleId)) latestInShopIds.add(item.id + '|' + item.vehicleId);
+        if (item.type === 'in_shop' && !seenInShopVehicles.has(item.vehicleId)) { seenInShopVehicles.add(item.vehicleId); latestInShopIds.add(item.id + '|' + item.vehicleId); }
       });
       const filtered = state.timeline
         .filter(item => item.type !== 'in_shop' || latestInShopIds.has(item.id + '|' + item.vehicleId))
