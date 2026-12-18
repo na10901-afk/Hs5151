@@ -1917,13 +1917,18 @@
           <label class="block text-center px-3 py-3 rounded-xl bg-blue-600 text-white text-sm font-bold cursor-pointer">사진 추가<input type="file" accept="image/*" multiple class="hidden" onchange="addParkingPhotos('${car.id}', this)" /></label>
         </div>`);
     }
+    function totalPhotoCount() {
+      let n = 0;
+      state.vehicles.forEach(v => { if (v.customPhoto) n++; n += (v.customerPhotos || []).length + (v.parkingPhotos || []).length + (v.previousAccidentPhotos || []).length; });
+      return n;
+    }
     async function addParkingPhotos(carId, input) {
       const car = state.vehicles.find(v => v.id === carId);
       if (!car) return;
       car.parkingPhotos = car.parkingPhotos || [];
       let added = 0;
       for (const file of Array.from(input.files || [])) {
-        if (car.parkingPhotos.length >= 6) break;
+        if (car.parkingPhotos.length >= 6 || totalPhotoCount() >= 65) { showToast('사진은 최대 65장까지예요.'); break; }
         try { car.parkingPhotos.push(await compressImageFile(file, 720, 0.62)); added++; } catch (e) {}
       }
       saveState(); renderAll();
