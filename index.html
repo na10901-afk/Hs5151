@@ -1769,7 +1769,7 @@
                       ${z.key === 'lent_out' ? `👤 ${escapeHtml(c.customerName || '고객')} · 📍 ${escapeHtml(c.locationNote)}` : `📍 ${escapeHtml(c.locationNote || '-')}`}
                     </p>
                     <div class="flex items-center justify-between text-[11px] text-slate-500">
-                      <span>${z.key === 'lent_out' ? `반납예정 ${formatDateOnly(c.expectedReturn)}` : formatDateTimeShort(c.sinceTime)}</span>
+                      <span>${z.key === 'lent_out' ? `반납예정 ${formatDateOnly(c.expectedReturn)}` : z.key === 'parked_outside' ? `수리완료예정 ${c.repairDue ? formatDateOnly(c.repairDue) : '-'}` : formatDateTimeShort(c.sinceTime)}</span>
                       <div class="flex items-center gap-1">
                         <button onclick="openStatusModal('${c.id}', '${z.key === 'in_shop' ? 'lent_out' : 'in_shop'}')" class="px-2 py-0.5 rounded-md bg-slate-900 text-white font-semibold hover:bg-slate-700 cursor-pointer">
                           ${z.key === 'in_shop' ? '대차출고' : '공장입고'}
