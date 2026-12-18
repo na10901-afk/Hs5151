@@ -1448,6 +1448,9 @@
           const cd = vehicleClassRank(a) - vehicleClassRank(b);
           if (cd) return cd;
         }
+        if (a.status === 'parked_outside' && b.status === 'parked_outside') {
+          return (a.repairDue || '9999-12-31').localeCompare(b.repairDue || '9999-12-31');
+        }
         if (a.status === 'lent_out' && b.status === 'lent_out') {
           return (a.expectedReturn || '9999-12-31').localeCompare(b.expectedReturn || '9999-12-31');
         }
