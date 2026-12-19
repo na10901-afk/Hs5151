@@ -1569,7 +1569,7 @@
         live.customerName = ''; live.customerPhone = '';
         live.status = 'in_shop'; live.reserved = !!live.preReserve;
         live.returnedAt = now; live.sinceTime = now; live.expectedReturn = '';
-        live.locationNote = '봉암공영주차장2층'; live.updatedBy = state.currentStaff;
+        live.locationNote = '이동'; live.updatedBy = state.currentStaff;
         applyReturnMemo(live, live.memo);
         live.memo = live.shopMemo || ''; live.parkingPhotos = [];
         state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: live.id, type: 'in_shop', timestamp: now, location: live.locationNote, customer, staff: state.currentStaff, note: '선반납' });
