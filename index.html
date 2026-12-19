@@ -1524,7 +1524,7 @@
         live.memo = live.shopMemo || ''; live.parkingPhotos = [];
         state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: live.id, type: 'in_shop', timestamp: now, location: live.locationNote, customer, staff: state.currentStaff, note: '선반납' });
         saveState(); renderAll();
-        showToast('선반납 처리했습니다. 봉암공영주차장2층, 30분 뒤 반납시간이에요.');
+        showToast('선반납 처리했습니다. 반납시간은 30분 뒤로 잡혔어요.');
         return;
       }
       const presets = getPresets('in_shop');
