@@ -1544,6 +1544,18 @@
       const car = state.vehicles.find(v => v.id === carId);
       if (!car || !['lent_out','parked_outside'].includes(car.status)) return;
       if (car.status === 'lent_out' && !forcePicker) {
+        const phone = car.customerPhone || '';
+        openModal(`
+          <div class="p-5 space-y-4">
+            <h3 class="text-base font-black text-slate-900">${escapeHtml(car.name)} ${escapeHtml(car.plate)} 선반납할까요?</h3>
+            <p class="text-sm text-slate-600">공장내 대기로 이동하고 반납시간은 30분 뒤로 잡혀요.${phone ? '<br>고객 전화: ' + escapeHtml(phone) : ''}</p>
+            <div class="flex justify-end gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 text-slate-600 cursor-pointer">취소</button>
+              <button type="button" id="preReturnConfirmBtn" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-rose-600 text-white cursor-pointer">선반납${phone ? '하고 전화하기' : ''}</button>
+            </div>
+          </div>`);
+        document.getElementById('preReturnConfirmBtn').addEventListener('click', () => {
+        closeModal();
         const live = car;
         const d = new Date(); d.setMinutes(d.getMinutes() + 30);
         const pad = n => String(n).padStart(2, '0');
@@ -1563,6 +1575,8 @@
         state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: live.id, type: 'in_shop', timestamp: now, location: live.locationNote, customer, staff: state.currentStaff, note: '선반납' });
         saveState(); renderAll();
         showToast('선반납 처리했습니다. 반납시간은 30분 뒤로 잡혔어요.');
+        if (phone) window.location.href = 'tel:' + phone.replace(/[^0-9+]/g, '');
+        });
         return;
       }
       const presets = getPresets('in_shop');
