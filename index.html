@@ -2444,7 +2444,23 @@ function doPost(e) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    function autoMoveExpired() {
+      let changed = false;
+      const now = Date.now();
+      (state.vehicles || []).forEach(car => {
+        if (car.status === 'in_shop' && car.locationNote === '이동' && car.sinceTime) {
+          const since = new Date(car.sinceTime).getTime();
+          if (!isNaN(since) && now - since >= 24 * 60 * 60 * 1000) {
+            car.locationNote = '봉암공영주차장2층';
+            changed = true;
+          }
+        }
+      });
+      if (changed) saveState();
+    }
+
     function renderAll() {
+      autoMoveExpired();
       renderStaffSelect();
       renderKPIs();
       renderFilterPills();
