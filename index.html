@@ -318,6 +318,2125 @@
     const AUTO_POLL_KEY = 'repair_shop_auto_poll_v1';
 
     function getTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getNowLocalInput() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      return `${y}-${m}-${d}T${hh}:${mm}`;
+    }
+
+    const TODAY_STR = getTodayStr();
+
+    const AUTH_SESSION_KEY = 'daechacar_auth_session_v1';
+    const DEFAULT_AUTH_USERS = [
+      { id: 'u1', name: '강실장', pin: '5126' },
+      { id: 'u2', name: '사장님', pin: '9858' },
+      { id: 'u3', name: '손사모님', pin: '4703' },
+      { id: 'u4', name: '최반장', pin: '5151' }
+    ];
+    let selectedAuthUserId = 'u1';
+    let currentAuthUser = null;
+
+    function getAuthUsers() {
+      if (state && Array.isArray(state.authUsers) && state.authUsers.length === 4) {
+        return state.authUsers;
+      }
+      return DEFAULT_AUTH_USERS.map(u => ({ ...u }));
+    }
+
+    function ensureAuthUsersInState() {
+      if (!state.authUsers || !Array.isArray(state.authUsers) || state.authUsers.length !== 4) {
+        state.authUsers = DEFAULT_AUTH_USERS.map((u, idx) => ({
+          id: u.id,
+          name: (Array.isArray(state.staffList) && state.staffList[idx]) ? state.staffList[idx] : u.name,
+          pin: u.pin
+        }));
+      }
+      state.staffList = state.authUsers.map(u => u.name);
+    }
+
+    function getSavedAuthSession() {
+      try {
+        const raw = localStorage.getItem(AUTH_SESSION_KEY) || sessionStorage.getItem(AUTH_SESSION_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveAuthSession(user, remember) {
+      const payload = JSON.stringify({ id: user.id, name: user.name, pin: user.pin });
+      try {
+        sessionStorage.setItem(AUTH_SESSION_KEY, payload);
+        if (remember) {
+          localStorage.setItem(AUTH_SESSION_KEY, payload);
+        } else {
+          localStorage.removeItem(AUTH_SESSION_KEY);
+        }
+      } catch (e) {}
+    }
+
+    function clearAuthSession() {
+      try {
+        localStorage.removeItem(AUTH_SESSION_KEY);
+        sessionStorage.removeItem(AUTH_SESSION_KEY);
+      } catch (e) {}
+    }
+
+    function renderAuthGate() {
+      const overlay = document.getElementById('authGateOverlay');
+      if (!overlay) return;
+      const iconEl = document.getElementById('authAppIcon');
+      if (iconEl && !iconEl.src) iconEl.src = APP_ICON_DATA_URI;
+
+      ensureAuthUsersInState();
+      const users = getAuthUsers();
+      if (!users.some(u => u.id === selectedAuthUserId)) {
+        selectedAuthUserId = users[0].id;
+      }
+
+      const grid = document.getElementById('authUserGrid');
+      if (grid) {
+        grid.innerHTML = users.map(u => {
+          const active = u.id === selectedAuthUserId;
+          return `<button type="button" data-auth-uid="${u.id}" class="auth-user-btn px-3 py-2.5 rounded-xl text-xs font-bold border transition cursor-pointer ${active ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">${escapeHtml(u.name)}</button>`;
+        }).join('');
+        grid.querySelectorAll('.auth-user-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selectedAuthUserId = btn.dataset.authUid;
+            const err = document.getElementById('authErrorMsg');
+            if (err) err.classList.add('hidden');
+            renderAuthGate();
+          });
+        });
+      }
+    }
+
+    function checkAndApplyAuthOnBoot() {
+      ensureAuthUsersInState();
+      const saved = getSavedAuthSession();
+      const users = getAuthUsers();
+      if (saved) {
+        const matched = users.find(u => u.id === saved.id && u.pin === saved.pin);
+        if (matched) {
+          currentAuthUser = matched;
+          state.currentStaff = matched.name;
+          document.getElementById('authGateOverlay').classList.add('hidden');
+          return true;
+        }
+      }
+      currentAuthUser = null;
+      renderAuthGate();
+      document.getElementById('authGateOverlay').classList.remove('hidden');
+      return false;
+    }
+
+    function lockAppScreen() {
+      clearAuthSession();
+      currentAuthUser = null;
+      const pinInput = document.getElementById('authPinInput');
+      if (pinInput) pinInput.value = '';
+      const err = document.getElementById('authErrorMsg');
+      if (err) err.classList.add('hidden');
+      renderAuthGate();
+      document.getElementById('authGateOverlay').classList.remove('hidden');
+      showToast('앱 화면이 잠겼습니다.');
+    }
+
+    let deferredInstallPrompt = null;
+
+    function isStandaloneMode() {
+      try {
+        return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function updateInstallButtons() {
+      const btn = document.getElementById('headerInstallBtn');
+      const shareBtn = document.getElementById('shareInstallBtn');
+      const standalone = isStandaloneMode();
+      if (btn) {
+        btn.classList.toggle('hidden', standalone);
+        if (deferredInstallPrompt) {
+          btn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 border border-indigo-500 text-white hover:bg-indigo-500 active:scale-95 transition cursor-pointer shadow-sm';
+        }
+      }
+      if (shareBtn) {
+        shareBtn.textContent = standalone ? '앱 모드 실행 중' : (deferredInstallPrompt ? '원클릭 앱 설치' : '앱 설치 방법 보기');
+        shareBtn.disabled = standalone;
+      }
+    }
+
+    function registerWebManifest() {
+      try {
+        // http/https 서버(호스팅) 환경에서는 head의 ./manifest.json을 그대로 사용합니다.
+        if (location.protocol === 'https:' || location.protocol === 'http:') {
+          return;
+        }
+        const existing = document.querySelector('link[rel="manifest"]');
+        if (existing) existing.remove();
+        const manifest = {
+          name: '정비공장 대차 차량 통합 관리',
+          short_name: '대차관리',
+          description: '대차 차량 번호, 사진, 차종, 위치, 소모품 통합 관리 앱',
+          start_url: './',
+          display: 'standalone',
+          background_color: '#f1f5f9',
+          theme_color: '#0f172a',
+          icons: [
+            { src: APP_ICON_DATA_URI, sizes: '256x256', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = url;
+        document.head.appendChild(link);
+      } catch (e) {}
+    }
+
+    function registerServiceWorker() {
+      try {
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    async function handleAppInstallClick() {
+      if (isStandaloneMode()) {
+        showToast('이미 앱 모드로 실행 중입니다.');
+        return;
+      }
+      if (deferredInstallPrompt) {
+        try {
+          deferredInstallPrompt.prompt();
+          const result = await deferredInstallPrompt.userChoice;
+          if (result && result.outcome === 'accepted') {
+            deferredInstallPrompt = null;
+            updateInstallButtons();
+            return;
+          }
+        } catch (e) {}
+      }
+      openInstallModal();
+    }
+
+    function downloadAsIndexHtml() {
+      try {
+        const docHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'index.html';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('index.html 파일로 저장되었습니다.');
+      } catch (e) {
+        showToast('파일 저장에 실패했습니다.');
+      }
+    }
+
+    function openInstallModal() {
+      const ua = navigator.userAgent || '';
+      const isIOS = /iPhone|iPad|iPod/i.test(ua);
+      const isAndroid = /Android/i.test(ua);
+      const isFileProto = location.protocol === 'file:' || location.origin === 'null';
+      const statusText = isStandaloneMode()
+        ? '현재 독립 앱(Standalone) 모드로 실행 중입니다.'
+        : isFileProto
+          ? '현재 로컬 파일(file://) 또는 미리보기 환경입니다. 모바일 홈 화면에 설치하려면 https:// 웹 주소로 여는 것을 권장합니다.'
+          : '현재 웹 주소로 열려 있어 바로 앱처럼 설치할 수 있습니다.';
+
+      openModal(`
+        <div class="p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <img src="${APP_ICON_DATA_URI}" alt="앱 아이콘" class="w-11 h-11 rounded-xl shadow-xs border border-slate-200 shrink-0" />
+              <div>
+                <h3 class="text-base font-extrabold text-slate-900">앱처럼 설치해서 사용하기</h3>
+                <p class="text-xs text-slate-500">홈 화면 · 바탕화면에 아이콘을 추가합니다.</p>
+              </div>
+            </div>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer" aria-label="닫기">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+
+          <div class="rounded-xl px-3 py-2.5 text-xs ${isFileProto ? 'bg-amber-50 border border-amber-200 text-amber-900' : 'bg-emerald-50 border border-emerald-200 text-emerald-900'}">
+            ${statusText}
+          </div>
+
+          <div class="space-y-2.5 text-xs text-slate-700">
+            <div class="p-3 rounded-xl border ${isAndroid ? 'border-blue-300 bg-blue-50/60' : 'border-slate-200 bg-slate-50'}">
+              <div class="font-bold text-slate-900 mb-1">1. 안드로이드 (Chrome · 삼성 인터넷)</div>
+              <p>우측 상단 <strong>메뉴(⋮)</strong> → <strong>"홈 화면에 추가"</strong> 또는 <strong>"앱 설치"</strong> 선택 (삼성 인터넷은 하단 <strong>≡ → 현재 페이지 추가 → 홈 화면</strong>)</p>
+            </div>
+            <div class="p-3 rounded-xl border ${isIOS ? 'border-blue-300 bg-blue-50/60' : 'border-slate-200 bg-slate-50'}">
+              <div class="font-bold text-slate-900 mb-1">2. 아이폰 · 아이패드 (Safari)</div>
+              <p>Safari로 연 뒤 하단 <strong>공유 버튼(□↑)</strong> → <strong>"홈 화면에 추가"</strong> 선택 (파일 앱에서 직접 열면 메뉴가 보이지 않습니다)</p>
+            </div>
+            <div class="p-3 rounded-xl border ${!isIOS && !isAndroid ? 'border-blue-300 bg-blue-50/60' : 'border-slate-200 bg-slate-50'}">
+              <div class="font-bold text-slate-900 mb-1">3. PC (Chrome · Edge)</div>
+              <p>우측 상단 <strong>메뉴(⋮)</strong> → <strong>전송·저장·공유 → 바로가기 만들기</strong> 선택 후 <strong>"창으로 열기"</strong> 체크 (Edge는 <strong>앱 → 이 사이트를 앱으로 설치</strong>)</p>
+            </div>
+          </div>
+
+          <div class="bg-slate-900 text-slate-100 rounded-xl p-3.5 space-y-2">
+            <div class="text-xs font-bold text-white">가장 쉬운 1분 무료 배포 (직원 모두 앱으로 설치)</div>
+            <p class="text-[11px] text-slate-300 leading-relaxed">이 HTML 파일을 <strong>index.html</strong>로 저장한 뒤 무료 정적 호스팅(Netlify Drop, GitHub Pages 등)에 올리면 <strong>https://</strong> 주소가 생성되어 모든 직원 스마트폰에 앱으로 설치할 수 있습니다.</p>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="downloadAsIndexHtml()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-500 cursor-pointer">index.html로 저장</button>
+              <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700 cursor-pointer ml-auto">닫기</button>
+            </div>
+          </div>
+        </div>
+      `);
+    }
+
+    function getDefaultState() {
+      return {
+        staffList: ['김실장', '박정비', '이기사', '최반장'],
+        currentStaff: '김실장',
+        vehicles: [
+          {
+            id: 'car-1',
+            name: '현대 아반떼 CN7',
+            plate: '12가 3456',
+            color: '실버',
+            mileage: 42300,
+            customPhoto: '',
+            status: 'lent_out',
+            locationNote: '창원시 의창구 동읍 자택',
+            customerName: '',
+            customerPhone: '',
+            sinceTime: '2026-12-13T09:30',
+            expectedReturn: '2026-12-14T18:00',
+            updatedBy: '김실장',
+            memo: '자차 수리 입고 중 대차',
+            consumables: {
+              engineOil: { lastDate: '2026-07-10', nextDate: '2026-12-18' },
+              tires: { lastDate: '2026-03-15', nextDate: '2027-03-15' },
+              brakePad: { lastDate: '2026-04-01', nextDate: '2027-04-01' },
+              wiperFilter: { lastDate: '2026-06-20', nextDate: '2026-12-20' },
+              inspection: { lastDate: '2025-05-10', nextDate: '2027-05-10' }
+            }
+          },
+          {
+            id: 'car-2',
+            name: '기아 K5 DL3',
+            plate: '34나 7890',
+            color: '스노우 화이트',
+            mileage: 58900,
+            customPhoto: '',
+            status: 'parked_outside',
+            locationNote: '공장 앞 제2주차장 B-3',
+            customerName: '',
+            customerPhone: '',
+            sinceTime: '2026-12-13T14:20',
+            expectedReturn: '',
+            updatedBy: '이기사',
+            memo: '열쇠 사무실 2번 걸이 보관',
+            consumables: {
+              engineOil: { lastDate: '2026-10-05', nextDate: '2027-04-05' },
+              tires: { lastDate: '2025-11-20', nextDate: '2026-12-10' },
+              brakePad: { lastDate: '2026-02-11', nextDate: '2027-02-11' },
+              wiperFilter: { lastDate: '2026-09-01', nextDate: '2027-03-01' },
+              inspection: { lastDate: '2025-08-18', nextDate: '2027-08-18' }
+            }
+          },
+          {
+            id: 'car-3',
+            name: '현대 쏘나타 DN8',
+            plate: '56다 1122',
+            color: '그레이',
+            mileage: 64100,
+            customPhoto: '',
+            status: 'in_shop',
+            locationNote: '공장 2번 리프트 옆 대기',
+            customerName: '',
+            customerPhone: '',
+            sinceTime: '2026-12-13T11:00',
+            expectedReturn: '',
+            updatedBy: '박정비',
+            memo: '세차 완료, 바로 출고 가능',
+            consumables: {
+              engineOil: { lastDate: '2026-11-01', nextDate: '2027-05-01' },
+              tires: { lastDate: '2026-05-20', nextDate: '2027-05-20' },
+              brakePad: { lastDate: '2026-01-15', nextDate: '2027-01-15' },
+              wiperFilter: { lastDate: '2026-10-12', nextDate: '2027-04-12' },
+              inspection: { lastDate: '2025-12-01', nextDate: '2027-12-01' }
+            }
+          },
+          {
+            id: 'car-4',
+            name: '기아 스포티지 NQ5',
+            plate: '78라 4567',
+            color: '블랙',
+            mileage: 31500,
+            customPhoto: '',
+            status: 'lent_out',
+            locationNote: '창원 성산구 상남동 직장',
+            customerName: '',
+            customerPhone: '',
+            sinceTime: '2026-12-12T15:00',
+            expectedReturn: '2026-12-14T11:00',
+            updatedBy: '김실장',
+            memo: '범퍼 도장 작업 대차',
+            consumables: {
+              engineOil: { lastDate: '2026-09-18', nextDate: '2027-03-18' },
+              tires: { lastDate: '2026-06-02', nextDate: '2027-06-02' },
+              brakePad: { lastDate: '2026-06-02', nextDate: '2027-06-02' },
+              wiperFilter: { lastDate: '2026-09-18', nextDate: '2027-03-18' },
+              inspection: { lastDate: '2026-01-20', nextDate: '2028-01-20' }
+            }
+          },
+          {
+            id: 'car-5',
+            name: '현대 투싼 NX4',
+            plate: '90마 8831',
+            color: '아마존 그레이',
+            mileage: 49200,
+            customPhoto: '',
+            status: 'parked_outside',
+            locationNote: '맞은편 공터 우측 끝',
+            customerName: '',
+            customerPhone: '',
+            sinceTime: '2026-12-13T16:45',
+            expectedReturn: '',
+            updatedBy: '최반장',
+            memo: '오후 입고 차량 자리 부족으로 외부 이동',
+            consumables: {
+              engineOil: { lastDate: '2026-06-01', nextDate: '2026-12-05' },
+              tires: { lastDate: '2026-04-10', nextDate: '2027-04-10' },
+              brakePad: { lastDate: '2026-04-10', nextDate: '2027-04-10' },
+              wiperFilter: { lastDate: '2026-07-22', nextDate: '2027-01-22' },
+              inspection: { lastDate: '2025-07-15', nextDate: '2027-07-15' }
+            }
+          },
+          {
+            id: 'car-6',
+            name: '기아 레이 (경차)',
+            plate: '15바 2209',
+            color: '밀키 베이지',
+            mileage: 53800,
+            customPhoto: '',
+            status: 'in_shop',
+            locationNote: '공장 정문 안쪽 주차라인',
+            customerName: '',
+            customerPhone: '',
+            sinceTime: '2026-12-13T08:40',
+            expectedReturn: '',
+            updatedBy: '박정비',
+            memo: '단거리 대차 선호 차량',
+            consumables: {
+              engineOil: { lastDate: '2026-11-15', nextDate: '2027-05-15' },
+              tires: { lastDate: '2026-08-05', nextDate: '2027-08-05' },
+              brakePad: { lastDate: '2025-12-20', nextDate: '2026-12-20' },
+              wiperFilter: { lastDate: '2026-11-15', nextDate: '2027-05-15' },
+              inspection: { lastDate: '2025-03-11', nextDate: '2027-03-11' }
+            }
+          },
+          {
+            id: 'car-7',
+            name: '현대 그랜저 GN7',
+            plate: '23사 9012',
+            color: '어비스 블랙',
+            mileage: 27400,
+            customPhoto: '',
+            status: 'lent_out',
+            locationNote: '김해시 진영읍 출장지',
+            customerName: '',
+            customerPhone: '',
+            sinceTime: '2026-12-13T13:10',
+            expectedReturn: '2026-12-15T10:00',
+            updatedBy: '김실장',
+            memo: '수입차 보험대차 건',
+            consumables: {
+              engineOil: { lastDate: '2026-10-20', nextDate: '2027-04-20' },
+              tires: { lastDate: '2026-07-01', nextDate: '2027-07-01' },
+              brakePad: { lastDate: '2026-07-01', nextDate: '2027-07-01' },
+              wiperFilter: { lastDate: '2026-10-20', nextDate: '2027-04-20' },
+              inspection: { lastDate: '2026-02-05', nextDate: '2028-02-05' }
+            }
+          },
+          {
+            id: 'car-8',
+            name: '기아 셀토스',
+            plate: '41아 6734',
+            color: '다크 그레이',
+            mileage: 46100,
+            customPhoto: '',
+            status: 'parked_outside',
+            locationNote: '공장 앞 도로변 1번 자리',
+            customerName: '',
+            customerPhone: '',
+            sinceTime: '2026-12-13T18:05',
+            expectedReturn: '',
+            updatedBy: '이기사',
+            memo: '내일 오전 9시 예약 고객 출고 예정',
+            consumables: {
+              engineOil: { lastDate: '2026-08-25', nextDate: '2027-02-25' },
+              tires: { lastDate: '2026-03-03', nextDate: '2027-03-03' },
+              brakePad: { lastDate: '2026-03-03', nextDate: '2027-03-03' },
+              wiperFilter: { lastDate: '2026-06-14', nextDate: '2026-12-14' },
+              inspection: { lastDate: '2025-09-22', nextDate: '2027-09-22' }
+            }
+          },
+          {
+            id: 'car-9',
+            name: '쉐보레 트랙스 크로스오버',
+            plate: '62자 5510',
+            color: '퓨어 화이트',
+            mileage: 22900,
+            customPhoto: '',
+            status: 'in_shop',
+            locationNote: '공장 세차장 앞 베이',
+            customerName: '',
+            customerPhone: '',
+            sinceTime: '2026-12-13T17:30',
+            expectedReturn: '',
+            updatedBy: '최반장',
+            memo: '반납 후 기본 점검 완료',
+            consumables: {
+              engineOil: { lastDate: '2026-11-28', nextDate: '2027-05-28' },
+              tires: { lastDate: '2026-05-12', nextDate: '2027-05-12' },
+              brakePad: { lastDate: '2026-05-12', nextDate: '2027-05-12' },
+              wiperFilter: { lastDate: '2026-11-28', nextDate: '2027-05-28' },
+              inspection: { lastDate: '2026-04-02', nextDate: '2028-04-02' }
+            }
+          },
+          {
+            id: 'car-10',
+            name: '현대 캐스퍼',
+            plate: '84차 3189',
+            color: '카키',
+            mileage: 38700,
+            customPhoto: '',
+            status: 'in_shop',
+            locationNote: '공장 사무실 앞 주차구역',
+            customerName: '',
+            customerPhone: '',
+            sinceTime: '2026-12-13T10:15',
+            expectedReturn: '',
+            updatedBy: '김실장',
+            memo: '엔진오일 교체 필요 (교체예정)',
+            consumables: {
+              engineOil: { lastDate: '2026-05-30', nextDate: '2026-11-30' },
+              tires: { lastDate: '2026-01-25', nextDate: '2027-01-25' },
+              brakePad: { lastDate: '2026-01-25', nextDate: '2027-01-25' },
+              wiperFilter: { lastDate: '2026-08-10', nextDate: '2027-02-10' },
+              inspection: { lastDate: '2025-06-19', nextDate: '2027-06-19' }
+            }
+          }
+        ],
+        timeline: [
+          { id: 'tl-1', vehicleId: 'car-8', type: 'parked_outside', timestamp: '2026-12-13T18:05', location: '공장 앞 도로변 1번 자리', customer: '', staff: '이기사', note: '내일 오전 9시 예약 고객 출고 예정' },
+          { id: 'tl-2', vehicleId: 'car-9', type: 'in_shop', timestamp: '2026-12-13T17:30', location: '공장 세차장 앞 베이', customer: '', staff: '최반장', note: '반납 후 기본 점검 완료' },
+          { id: 'tl-3', vehicleId: 'car-5', type: 'parked_outside', timestamp: '2026-12-13T16:45', location: '맞은편 공터 우측 끝', customer: '', staff: '최반장', note: '오후 입고 차량 자리 부족으로 외부 이동' },
+          { id: 'tl-4', vehicleId: 'car-2', type: 'parked_outside', timestamp: '2026-12-13T14:20', location: '공장 앞 제2주차장 B-3', customer: '', staff: '이기사', note: '열쇠 사무실 2번 걸이 보관' },
+          { id: 'tl-5', vehicleId: 'car-7', type: 'lent_out', timestamp: '2026-12-13T13:10', location: '김해시 진영읍 출장지', customer: '', staff: '김실장', note: '수입차 보험대차 건 · 예상반납 12/15 10:00' },
+          { id: 'tl-6', vehicleId: 'car-1', type: 'lent_out', timestamp: '2026-12-13T09:30', location: '창원시 의창구 동읍 자택', customer: '', staff: '김실장', note: '자차 수리 입고 중 대차 · 예상반납 12/14 18:00' },
+          { id: 'tl-7', vehicleId: 'car-4', type: 'lent_out', timestamp: '2026-12-12T15:00', location: '창원 성산구 상남동 직장', customer: '', staff: '김실장', note: '범퍼 도장 작업 대차 · 예상반납 12/14 11:00' }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let activeTab = 'cards';
+    let activeFilter = 'all';
+    let searchQuery = '';
+    let autoPollTimer = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.vehicles)) return parsed;
+        }
+      } catch (e) {}
+      return getDefaultState();
+    }
+
+    function getCarPhoto(car) {
+      return car.customPhoto || STATUS_IMAGES[car.status] || STATUS_IMAGES.in_shop;
+    }
+
+    // Compress uploaded photo to lightweight JPEG Data URI so localStorage & Sheets stay fast
+    function compressImageFile(file, maxWidth = 800, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('파일을 읽을 수 없습니다.'));
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('이미지 형식을 인식할 수 없습니다.'));
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxWidth) {
+              h = Math.round((h * maxWidth) / w);
+              w = maxWidth;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+
+    async function reverseGeocodeKo(lat, lon) {
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1&namedetails=1&accept-language=ko`);
+        const data = await res.json();
+        const a = data.address || {};
+        const place = a.amenity || a.building || a.shop || a.office || a.tourism || a.leisure || '';
+        const road = [a.road, a.house_number].filter(Boolean).join(' ');
+        const area = a.suburb || a.neighbourhood || a.village || a.town || '';
+        const parts = [area, road, place].filter(Boolean);
+        if (parts.length) return parts.join(' ');
+        if (data.display_name) return data.display_name.split(',').slice(0, 3).join(' ');
+      } catch (e) {}
+      return `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    }
+
+    let lastKnownAddress = '';
+    function refreshCurrentAddress(callback) {
+      if (!navigator.geolocation) { if (callback) callback(''); return; }
+      let best = null;
+      let done = false;
+      const finish = async () => {
+        if (done) return;
+        done = true;
+        if (best) {
+          lastKnownAddress = await reverseGeocodeKo(best.coords.latitude, best.coords.longitude);
+        }
+        if (callback) callback(lastKnownAddress);
+      };
+      const watchId = navigator.geolocation.watchPosition((pos) => {
+        if (!best || pos.coords.accuracy < best.coords.accuracy) best = pos;
+        if (pos.coords.accuracy <= 15) {
+          navigator.geolocation.clearWatch(watchId);
+          finish();
+        }
+      }, () => {
+        navigator.geolocation.clearWatch(watchId);
+        finish();
+      }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+      setTimeout(() => {
+        navigator.geolocation.clearWatch(watchId);
+        finish();
+      }, 8000);
+    }
+
+
+    // Read photo EXIF (shooting time + GPS) from the original file
+    async function readPhotoExif(file) {
+      try {
+        const buf = await file.arrayBuffer();
+        const v = new DataView(buf);
+        if (v.getUint16(0) !== 0xFFD8) return null;
+        let off = 2;
+        while (off + 4 <= v.byteLength) {
+          const marker = v.getUint16(off);
+          const size = v.getUint16(off + 2);
+          if (marker === 0xFFE1 && v.getUint32(off + 4) === 0x45786966) {
+            return parseExifTiff(v, off + 10);
+          }
+          if ((marker & 0xFF00) !== 0xFF00) break;
+          off += 2 + size;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function parseExifTiff(v, tiff) {
+      const little = v.getUint16(tiff) === 0x4949;
+      const u16 = (o) => v.getUint16(o, little);
+      const u32 = (o) => v.getUint32(o, little);
+      const typeSize = {1:1,2:1,3:2,4:4,5:8,7:1,9:4,10:8};
+      function readValue(entryOff) {
+        const type = u16(entryOff + 2);
+        const count = u32(entryOff + 4);
+        const total = (typeSize[type] || 1) * count;
+        const dataOff = total <= 4 ? entryOff + 8 : tiff + u32(entryOff + 8);
+        if (type === 2) {
+          let s = '';
+          for (let i = 0; i < count - 1; i++) s += String.fromCharCode(v.getUint8(dataOff + i));
+          return s;
+        }
+        if (type === 5 || type === 10) {
+          const arr = [];
+          for (let i = 0; i < count; i++) {
+            const num = type === 5 ? u32(dataOff + i * 8) : v.getInt32(dataOff + i * 8, little);
+            const den = type === 5 ? u32(dataOff + i * 8 + 4) : v.getInt32(dataOff + i * 8 + 4, little);
+            arr.push(den ? num / den : 0);
+          }
+          return arr;
+        }
+        if (type === 3) return u16(dataOff);
+        if (type === 4) return u32(dataOff);
+        return null;
+      }
+      function readIfd(ifdOff) {
+        const entries = {};
+        const n = u16(ifdOff);
+        for (let i = 0; i < n; i++) {
+          const e = ifdOff + 2 + i * 12;
+          entries[u16(e)] = readValue(e);
+        }
+        return entries;
+      }
+      const ifd0 = readIfd(tiff + u32(tiff + 4));
+      const result = { time: null, lat: null, lon: null };
+      const dt = ifd0[0x0132];
+      let dto = dt;
+      if (ifd0[0x8769]) {
+        const exif = readIfd(tiff + ifd0[0x8769]);
+        dto = exif[0x9003] || exif[0x9004] || dt;
+      }
+      if (dto) result.time = dto.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3').replace(' ', 'T').slice(0, 16);
+      if (ifd0[0x8825]) {
+        const gps = readIfd(tiff + ifd0[0x8825]);
+        const toDeg = (a) => a && a.length >= 3 ? a[0] + a[1] / 60 + a[2] / 3600 : null;
+        let lat = toDeg(gps[2]);
+        let lon = toDeg(gps[4]);
+        if (lat !== null && gps[1] === 'S') lat = -lat;
+        if (lon !== null && gps[3] === 'W') lon = -lon;
+        result.lat = lat;
+        result.lon = lon;
+      }
+      return result;
+    }
+
+
+    function isAutoPollEnabled() {
+      try {
+        const v = localStorage.getItem(AUTO_POLL_KEY);
+        return v === null ? true : v === 'true';
+      } catch (e) {
+        return true;
+      }
+    }
+
+    function setAutoPollEnabled(enabled) {
+      try {
+        localStorage.setItem(AUTO_POLL_KEY, enabled ? 'true' : 'false');
+      } catch (e) {}
+      setupAutoPolling();
+    }
+
+    function setupAutoPolling() {
+      if (autoPollTimer) {
+        clearInterval(autoPollTimer);
+        autoPollTimer = null;
+      }
+      if (getSheetUrl() && isAutoPollEnabled()) {
+        autoPollTimer = setInterval(() => {
+          syncFromSheet(true, false);
+        }, 15000);
+      }
+    }
+
+    function loadSheetUrlFromQuery() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const qUrl = params.get('sheet');
+        if (qUrl && qUrl.startsWith('https://')) {
+          localStorage.setItem(SHEET_URL_KEY, qUrl.trim());
+        }
+      } catch (e) {}
+    }
+
+    function getSheetUrl() {
+      try {
+        return (localStorage.getItem(SHEET_URL_KEY) || 'https://script.google.com/macros/s/AKfycbzvEHssYshLLk_B3xTUr7E-aCLnmZ16e3q9v-y6mKeadxxCV4gNdus6wGGVwF-G97le/exec').trim();
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function setSheetUrl(url) {
+      try {
+        if (url && url.trim()) {
+          localStorage.setItem(SHEET_URL_KEY, url.trim());
+        } else {
+          localStorage.removeItem(SHEET_URL_KEY);
+        }
+      } catch (e) {}
+      updateHeaderSyncBadge();
+      setupAutoPolling();
+    }
+
+    function updateHeaderSyncBadge() {
+      const btn = document.getElementById('headerSyncBtn');
+      const txt = document.getElementById('headerSyncText');
+      if (!btn || !txt) return;
+      const url = getSheetUrl();
+      if (url) {
+        btn.classList.remove('hidden');
+        txt.textContent = '동기화';
+      } else {
+        btn.classList.add('hidden');
+      }
+    }
+
+    let sheetSyncReady = false;
+    let lastLocalSaveAt = 0;
+    async function syncToSheet(silent = true) {
+      if (!sheetSyncReady) return false;
+      const url = getSheetUrl();
+      if (!url || !url.startsWith('https://')) return false;
+      const txt = document.getElementById('headerSyncText');
+      if (txt) txt.textContent = '저장중';
+      try {
+        const accessKey = currentAuthUser ? `${currentAuthUser.id}:${({u1:'1111',u2:'2222',u3:'3333',u4:'4444'})[currentAuthUser.id] || currentAuthUser.pin}` : '';
+        const postUrl = accessKey ? `${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(accessKey)}` : url;
+        const res = await fetch(postUrl, {
+          method: 'POST',
+          body: JSON.stringify(state)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const resJson = await res.json().catch(() => null);
+        if (resJson && resJson.error) throw new Error(resJson.error);
+        if (txt) txt.textContent = '동기화됨';
+        if (!silent) showToast('구글 시트에 현재 상태를 저장했습니다.');
+        return true;
+      } catch (e) {
+        if (txt) txt.textContent = '오류';
+        if (!silent) showToast('구글 시트 저장에 실패했습니다. URL과 권한을 확인해주세요.');
+        return false;
+      }
+    }
+
+    async function syncFromSheet(silent = false, pushIfEmpty = false) {
+      const url = getSheetUrl();
+      if (!url || !url.startsWith('https://')) return false;
+      const txt = document.getElementById('headerSyncText');
+      if (txt) txt.textContent = '로딩중';
+      try {
+        const accessKey = currentAuthUser ? `${currentAuthUser.id}:${({u1:'1111',u2:'2222',u3:'3333',u4:'4444'})[currentAuthUser.id] || currentAuthUser.pin}` : '';
+        const getUrl = accessKey ? `${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(accessKey)}` : url;
+        const res = await fetch(getUrl);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const parsed = await res.json();
+        if (parsed && parsed.error) throw new Error(parsed.error);
+        if (parsed && Array.isArray(parsed.vehicles) && parsed.vehicles.length > 0) {
+          if (state.updatedAt && (!parsed.updatedAt || parsed.updatedAt < state.updatedAt)) {
+            if (txt) txt.textContent = '동기화됨';
+            syncToSheet(true);
+            return true;
+          }
+          const backdrop = document.getElementById('modalBackdrop');
+          const modalOpen = backdrop && !backdrop.classList.contains('hidden');
+          if (modalOpen || (silent && Date.now() - lastLocalSaveAt < 8000)) {
+            if (txt) txt.textContent = '동기화됨';
+            return true;
+          }
+          state = parsed;
+          try { localStorage.removeItem(STORAGE_KEY + '_backup'); localStorage.removeItem(STORAGE_KEY + '_backup_at'); } catch (e) {}
+          sheetSyncReady = true;
+          if (typeof ensureAuthUsersInState === 'function') ensureAuthUsersInState();
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          renderAll();
+          if (txt) txt.textContent = '동기화됨';
+          if (!silent) showToast('구글 시트에서 최신 데이터를 불러왔습니다.');
+          return true;
+        } else if (pushIfEmpty) {
+          sheetSyncReady = true;
+          await syncToSheet(true);
+          if (!silent) showToast('구글 시트가 비어 있어 현재 데이터를 업로드했습니다.');
+          return true;
+        } else {
+          if (txt) txt.textContent = '비어있음';
+          if (!silent) showToast('구글 시트에 저장된 데이터가 아직 없습니다.');
+          return false;
+        }
+      } catch (e) {
+        if (txt) txt.textContent = '연결오류';
+        if (!silent) showToast('구글 시트 연결에 실패했습니다.');
+        return false;
+      }
+    }
+
+    function pruneOldTimeline() {
+      if (!Array.isArray(state.timeline)) return;
+      const cutoff = Date.now() - 365 * 24 * 60 * 60 * 1000;
+      state.timeline = state.timeline.filter(entry => {
+        const ts = Date.parse(entry.timestamp);
+        return isNaN(ts) || ts >= cutoff;
+      });
+    }
+
+    function pruneExpiredAccidentPhotos() {
+      const today = new Date().toISOString().slice(0, 10);
+      state.vehicles.forEach(v => {
+        if (v.accidentPhotosDeleteAt && v.accidentPhotosDeleteAt <= today) {
+          v.customerPhotos = [];
+          v.customerPhoto = '';
+          v.accidentPhotosDeleteAt = '';
+        }
+        if (Array.isArray(v.previousAccidentPhotos)) {
+          v.previousAccidentPhotos = v.previousAccidentPhotos.filter(ph => ph.deleteAt > today);
+        }
+      });
+    }
+
+    function dedupeTimeline() {
+      // 타임라인 대차출고 중복만 정리한다. 같은 차량에서 반납시간이 같은 출고 기록은 마지막 하나만 남긴다.
+      const items = state.timeline || [];
+      const returnTimeOf = item => {
+        const nextLent = items.filter(x => x.vehicleId === item.vehicleId && x.type === 'lent_out' && (x.timestamp || '') > (item.timestamp || ''))
+          .sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''))[0];
+        const ret = items.filter(x => x.vehicleId === item.vehicleId && ['in_shop','parked_outside'].includes(x.type) && (x.timestamp || '') >= (item.timestamp || '') && (!nextLent || (x.timestamp || '') < (nextLent.timestamp || '')))
+          .sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''))[0];
+        return ret ? ret.timestamp : '';
+      };
+      const lastByKey = new Map();
+      items.forEach(item => {
+        if (item.type !== 'lent_out') return;
+        const rt = returnTimeOf(item);
+        if (!rt) return;
+        const key = item.vehicleId + '|' + rt;
+        const prev = lastByKey.get(key);
+        if (!prev || (item.timestamp || '') >= (prev.timestamp || '')) lastByKey.set(key, item);
+      });
+      const bestByTime = new Map();
+      items.forEach(item => {
+        if (item.type !== 'lent_out') return;
+        const key = item.vehicleId + '|' + (item.timestamp || '');
+        const prev = bestByTime.get(key);
+        const score = (item.customer || '').length + (item.location || '').length;
+        if (!prev || score >= ((prev.customer || '').length + (prev.location || '').length)) bestByTime.set(key, item);
+      });
+      state.timeline = items.filter(item => {
+        if (item.type !== 'lent_out') return true;
+        if (bestByTime.get(item.vehicleId + '|' + (item.timestamp || '')) !== item) return false;
+        const rt = returnTimeOf(item);
+        if (!rt) return true;
+        return lastByKey.get(item.vehicleId + '|' + rt) === item;
+      });
+    }
+
+    function saveState() {
+      pruneExpiredAccidentPhotos();
+      pruneOldTimeline();
+      dedupeTimeline();
+      lastLocalSaveAt = Date.now();
+      if (sheetSyncReady) state.updatedAt = Date.now();
+      try {
+        const prev = localStorage.getItem(STORAGE_KEY);
+        const next = JSON.stringify(state);
+        if (prev && prev !== next) { try { localStorage.setItem(STORAGE_KEY + '_backup', prev); localStorage.setItem(STORAGE_KEY + '_backup_at', String(Date.now())); } catch (e) {} }
+        localStorage.setItem(STORAGE_KEY, next);
+      } catch (e) {
+        showToast('저장 공간이 부족합니다. 일부 차량 사진 용량을 줄여보세요.');
+      }
+      syncToSheet(true);
+    }
+
+    function undoLastChange() {
+      try {
+        const backup = localStorage.getItem(STORAGE_KEY + '_backup');
+        const backupAt = Number(localStorage.getItem(STORAGE_KEY + '_backup_at') || 0);
+        if (!backup || !backupAt) { showToast('돌아갈 이전 기록이 없어요.'); return; }
+        if (Date.now() - backupAt > 10 * 60 * 1000) { showToast('10분이 지난 기록은 되돌릴 수 없어요.'); return; }
+        const d = new Date(backupAt);
+        const pad = n => String(n).padStart(2, '0');
+        const timeStr = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        openModal(`
+          <div class="p-5 space-y-4">
+            <h3 class="text-base font-black text-slate-900">변경 전으로 돌아갈까요?</h3>
+            <p class="text-sm text-slate-600">${timeStr} 직전 상태로 돌아가요. 그 뒤 바꾼 내용은 사라져요.</p>
+            <div class="flex justify-end gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 text-slate-600 cursor-pointer">취소</button>
+              <button type="button" id="undoConfirmBtn" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-rose-600 text-white cursor-pointer">돌아가기</button>
+            </div>
+          </div>`);
+        document.getElementById('undoConfirmBtn').addEventListener('click', () => {
+          try {
+            const parsed = JSON.parse(backup);
+            if (!parsed || !Array.isArray(parsed.vehicles)) { showToast('이전 기록을 읽을 수 없어요.'); return; }
+            state = parsed;
+            state.updatedAt = Date.now();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            localStorage.removeItem(STORAGE_KEY + '_backup');
+            localStorage.removeItem(STORAGE_KEY + '_backup_at');
+            closeModal(); renderAll(); syncToSheet(true);
+            showToast('변경 전으로 돌아갔어요.');
+          } catch (e) { showToast('되돌리기에 실패했어요.'); }
+        });
+      } catch (e) { showToast('되돌리기에 실패했어요.'); }
+    }
+
+    function showToast(msg, ms) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, ms || 1000);
+    }
+
+    function diffDaysFromToday(dateStr) {
+      if (!dateStr) return 999;
+      const d1 = new Date(TODAY_STR + 'T00:00:00');
+      const d2 = new Date(dateStr + 'T00:00:00');
+      return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+    }
+
+    function addDays(dateStr, days) {
+      const d = new Date(dateStr + 'T00:00:00');
+      d.setDate(d.getDate() + days);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function formatDateTimeShort(dtStr) {
+      if (!dtStr) return '-';
+      const parts = dtStr.split('T');
+      if (parts.length < 2) return dtStr;
+      const [, m, d] = parts[0].split('-');
+      return `${m}/${d} ${parts[1].slice(0, 5)}`;
+    }
+
+    function formatDateOnly(dtStr) {
+      if (!dtStr) return '-';
+      const [, m, d] = dtStr.slice(0, 10).split('-');
+      return `${m}/${d}`;
+    }
+
+    function getConsumableStatus(nextDate) {
+      const diff = diffDaysFromToday(nextDate);
+      if (diff < 0) return { level: 'overdue', label: `만료 (${Math.abs(diff)}일 지남)`, cls: 'bg-rose-100 text-rose-800 border-rose-200' };
+      if (diff === 0) return { level: 'due_soon', label: '오늘 점검', cls: 'bg-rose-100 text-rose-800 border-rose-200' };
+      if (diff <= 14) return { level: 'due_soon', label: `D-${diff} 임박`, cls: 'bg-amber-100 text-amber-800 border-amber-200' };
+      return { level: 'ok', label: `D-${diff}`, cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+    }
+
+    function getVehicleAlertCount(car) {
+      let overdue = 0;
+      let soon = 0;
+      let earliest = null;
+      CONSUMABLE_TYPES.forEach(ct => {
+        const item = car.consumables?.[ct.key];
+        if (!item?.nextDate) return;
+        const diff = diffDaysFromToday(item.nextDate);
+        if (diff <= 0) overdue++;
+        else if (diff <= 14) soon++;
+        if (!earliest || diff < earliest.diff) {
+          earliest = { label: ct.label, nextDate: item.nextDate, diff };
+        }
+      });
+      return { overdue, soon, total: overdue + soon, earliest };
+    }
+
+    function phoneLinkHtml(phone) {
+      const num = String(phone || '').replace(/[^0-9+]/g, '');
+      if (!num) return '';
+      return `<a href="tel:${num}" class="text-blue-700 font-bold underline underline-offset-2" onclick="event.stopPropagation()">📞 ${escapeHtml(phone)}</a>`;
+    }
+    function customerWithPhoneHtml(customer) {
+      const s = String(customer || '');
+      const m = s.match(/(01[0-9][-\s]?[0-9]{3,4}[-\s]?[0-9]{4})/);
+      if (!m) return escapeHtml(s);
+      const num = m[1].replace(/[^0-9+]/g, '');
+      const before = s.slice(0, m.index);
+      const after = s.slice(m.index + m[1].length);
+      return escapeHtml(before) + `<a href="tel:${num}" class="text-blue-700 font-bold underline underline-offset-2" onclick="event.stopPropagation()">📞 ${escapeHtml(m[1])}</a>` + escapeHtml(after);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderStaffSelect() {
+      const sel = document.getElementById('staffSelect');
+      sel.innerHTML = state.staffList.map(s => `<option value="${escapeHtml(s)}" ${s === state.currentStaff ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('');
+    }
+
+    function renderKPIs() {
+      const total = state.vehicles.length;
+      const inShop = state.vehicles.filter(v => v.status === 'in_shop' && !['317저6807', '55도0336', '64주1339'].includes((v.plate || '').replace(/\s/g, ''))).length;
+      const outside = state.vehicles.filter(v => v.status === 'parked_outside').length;
+      const lent = state.vehicles.filter(v => v.status === 'lent_out').length;
+      const needMaint = state.vehicles.filter(v => getVehicleAlertCount(v).total > 0).length;
+
+      const headerBadge = document.getElementById('headerFleetBadge');
+      if (headerBadge) headerBadge.textContent = `총 ${total}대 · 대차 ${lent}대`;
+
+      const navBadge = document.getElementById('navAlertBadge');
+      if (navBadge) {
+        if (needMaint > 0) {
+          navBadge.textContent = needMaint;
+          navBadge.classList.remove('hidden');
+        } else {
+          navBadge.classList.add('hidden');
+        }
+      }
+
+      const items = [
+        { key: 'all', label: '전체 차량', count: total, unit: '대', color: 'bg-white border-slate-200 text-slate-900', dot: 'bg-slate-800' },
+        { key: 'in_shop', label: '공장 내 대기', count: inShop, unit: '대', color: 'bg-emerald-50 border-emerald-200 text-emerald-900', dot: 'bg-emerald-500' },
+        { key: 'lent_out', label: '고객 대차 중', count: lent, unit: '대', color: 'bg-blue-50 border-blue-200 text-blue-900', dot: 'bg-blue-500' },
+        { key: 'parked_outside', label: '외부 주차', count: outside, unit: '대', color: 'bg-amber-50 border-amber-200 text-amber-900', dot: 'bg-amber-500' },
+        { key: 'alerts', label: '소모품 점검', count: needMaint, unit: '대', color: 'bg-rose-50 border-rose-200 text-rose-900', dot: 'bg-rose-500' }
+      ];
+
+      document.getElementById('kpiStrip').innerHTML = items.map(it => {
+        const isActive = activeFilter === it.key && activeTab === 'cards';
+        return `
+          <button onclick="handleKpiClick('${it.key}')" class="shrink-0 min-w-[116px] sm:min-w-0 text-left p-3 rounded-2xl border ${it.color} ${isActive ? 'ring-2 ring-blue-600 shadow-sm' : 'hover:shadow-sm'} transition cursor-pointer">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold opacity-80 whitespace-nowrap">${it.label}</span>
+              <span class="w-2 h-2 rounded-full shrink-0 ${it.dot}"></span>
+            </div>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span class="text-xl sm:text-2xl font-extrabold">${it.count}</span>
+              <span class="text-[11px] font-semibold opacity-75">${it.unit}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function handleKpiClick(key) {
+      activeFilter = key;
+      switchTab('cards');
+    }
+
+    function renderFilterPills() {
+      const filters = [
+        { key: 'all', label: '전체' },
+        { key: 'in_shop', label: '🏢 공장 내' },
+        { key: 'lent_out', label: '🚗 대차 중' },
+        { key: 'parked_outside', label: '🅿️ 외부 주차' },
+        { key: 'alerts', label: '🔧 소모품 임박' }
+      ];
+      document.getElementById('filterPills').innerHTML = filters.map(f => `
+        <button onclick="setFilter('${f.key}')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+          activeFilter === f.key ? 'bg-slate-900 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+        }">${f.label}</button>
+      `).join('');
+    }
+
+    function setFilter(f) {
+      activeFilter = f;
+      renderAll();
+    }
+
+    function getFilteredVehicles() {
+      return state.vehicles.filter(car => {
+        if (activeFilter === 'alerts') {
+          if (getVehicleAlertCount(car).total === 0) return false;
+        } else if (activeFilter !== 'all' && car.status !== activeFilter) {
+          return false;
+        }
+        if (searchQuery.trim()) {
+          const q = searchQuery.trim().toLowerCase();
+          const hay = [car.name, car.plate, car.color, car.locationNote, car.customerName, car.memo, car.updatedBy].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => {
+        const lastPlates = ['317저6807', '55도0336', '64주1339'];
+        const lowPlates = ['89주5927', '65서6093'];
+        const rank = car => {
+          if (car.status === 'in_shop' && lastPlates.includes((car.plate || '').replace(/\s/g, ''))) return 4;
+          if (car.status === 'in_shop' && lowPlates.includes((car.plate || '').replace(/\s/g, ''))) return 1;
+          if (car.status === 'in_shop') return 0;
+          if (car.status === 'lent_out') return 2;
+          return 3;
+        };
+        const d = rank(a) - rank(b);
+        if (d) return d;
+        if (a.status === 'in_shop' && b.status === 'in_shop') {
+          const cd = vehicleClassRank(a) - vehicleClassRank(b);
+          if (cd) return cd;
+        }
+        if (a.status === 'parked_outside' && b.status === 'parked_outside') {
+          return (a.repairDue || '9999-12-31').localeCompare(b.repairDue || '9999-12-31');
+        }
+        if (a.status === 'lent_out' && b.status === 'lent_out') {
+          return (a.expectedReturn || '9999-12-31').localeCompare(b.expectedReturn || '9999-12-31');
+        }
+        return 0;
+      });
+    }
+
+    function toggleReserved(carId, checked) {
+      const car = state.vehicles.find(v => v.id === carId);
+      if (!car) return;
+      car.reserved = !!checked;
+      if (!checked) car.preReserve = '';
+      car.updatedBy = state.currentStaff;
+      saveState();
+      renderAll();
+      showToast(checked ? '예약으로 표시했습니다.' : '예약을 해제했습니다.', 1000);
+    }
+
+    function toggleFault(carId, checked) {
+      const car = state.vehicles.find(v => v.id === carId);
+      if (!car) return;
+      car.fault = !!checked;
+      car.updatedBy = state.currentStaff;
+      state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: car.id, type: 'service', timestamp: getNowLocalInput(), location: '', customer: '', staff: state.currentStaff, note: checked ? '고장 표시' + (car.faultDetail ? ': ' + car.faultDetail : '') : '고장 표시 해제' });
+      saveState();
+      renderAll();
+      showToast(checked ? '고장으로 표시했습니다.' : '고장 표시를 해제했습니다.');
+    }
+
+    function saveFaultDetail(carId, value) {
+      const car = state.vehicles.find(v => v.id === carId);
+      if (!car) return;
+      const oldDetail = car.faultDetail || '';
+      car.faultDetail = value.trim();
+      if (car.faultDetail) car.fault = true;
+      if (oldDetail !== car.faultDetail) state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: car.id, type: 'service', timestamp: getNowLocalInput(), location: '', customer: '', staff: state.currentStaff, note: '고장 내용 변경: ' + (oldDetail || '없음') + ' → ' + (car.faultDetail || '없음') });
+      car.updatedBy = state.currentStaff;
+      saveState();
+      renderAll();
+      showToast('고장 내용을 저장했습니다.');
+    }
+
+    function applyReturnMemo(car, memoText) {
+      const memo = (memoText || '').trim();
+      if (!memo) return;
+      const item = state.timeline
+        .filter(x => x.vehicleId === car.id && x.type === 'lent_out')
+        .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))[0];
+      if (item && (item.note || '').startsWith('반납예정')) item.note = memo;
+    }
+
+    function returnVehicle(carId, forcePicker) {
+      const car = state.vehicles.find(v => v.id === carId);
+      if (!car || !['lent_out','parked_outside'].includes(car.status)) return;
+      if (car.status === 'lent_out' && !forcePicker) {
+        const phone = car.customerPhone || '';
+        openModal(`
+          <div class="p-5 space-y-4">
+            <h3 class="text-base font-black text-slate-900">${escapeHtml(car.name)} ${escapeHtml(car.plate)} 선반납할까요?</h3>
+            <p class="text-sm text-slate-600">공장내 대기로 이동하고 반납시간은 30분 뒤로 잡혀요.${phone ? '<br>고객 전화: ' + escapeHtml(phone) : ''}</p>
+            <div class="flex justify-end gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 text-slate-600 cursor-pointer">취소</button>
+              <button type="button" id="preReturnConfirmBtn" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-rose-600 text-white cursor-pointer">선반납${phone ? '하고 전화하기' : ''}</button>
+            </div>
+          </div>`);
+        document.getElementById('preReturnConfirmBtn').addEventListener('click', () => {
+        closeModal();
+        const live = car;
+        const d = new Date(); d.setMinutes(d.getMinutes() + 30);
+        const pad = n => String(n).padStart(2, '0');
+        const now = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        const del = new Date(); del.setDate(del.getDate() + 14);
+        const deleteAt = del.toISOString().slice(0, 10);
+        const prevPhotos = live.customerPhotos || (live.customerPhoto ? [live.customerPhoto] : []);
+        if (prevPhotos.length) live.previousAccidentPhotos = (live.previousAccidentPhotos || []).concat(prevPhotos.map(src => ({ src, deleteAt, customer: live.customerName || '', sinceTime: live.sinceTime || '' })));
+        live.customerPhotos = []; live.customerPhoto = ''; live.accidentPhotosDeleteAt = '';
+        const customer = live.customerName || '';
+        live.customerName = ''; live.customerPhone = '';
+        live.status = 'in_shop'; live.reserved = !!live.preReserve;
+        live.returnedAt = now; live.sinceTime = now; live.expectedReturn = '';
+        live.locationNote = '이동'; live.updatedBy = state.currentStaff;
+        applyReturnMemo(live, live.memo);
+        live.memo = live.shopMemo || ''; live.parkingPhotos = [];
+        state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: live.id, type: 'in_shop', timestamp: now, location: live.locationNote, customer, staff: state.currentStaff, note: '선반납' });
+        saveState(); renderAll();
+        showToast('선반납 처리했습니다. 반납시간은 30분 뒤로 잡혔어요.');
+        if (phone) window.location.href = 'tel:' + phone.replace(/[^0-9+]/g, '');
+        });
+        return;
+      }
+      const presets = getPresets('in_shop');
+      openModal(`
+        <div class="p-5 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h3 class="text-base font-black text-slate-900">${escapeHtml(car.name)} ${escapeHtml(car.plate)} ${car.status === 'parked_outside' ? '빠른입고' : '반납'}</h3>
+              <p class="text-xs text-slate-500 mt-1">위치를 고르면 공장내 대기로 바뀌고 시간이 자동 적용돼요.</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 cursor-pointer">✕</button>
+          </div>
+          <div class="grid grid-cols-1 gap-2">
+            ${presets.map(loc => `<button type="button" data-return-location="${loc}" class="px-3 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 cursor-pointer">${loc}</button>`).join('')}
+          </div>
+          <button type="button" onclick="closeModal()" class="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-sm font-bold cursor-pointer">취소</button>
+        </div>`);
+      document.querySelectorAll('[data-return-location]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const live = state.vehicles.find(v => v.id === carId);
+          if (!live) return;
+          let now = getNowLocalInput();
+          if (live.status === 'lent_out') {
+            const d = new Date(); d.setMinutes(d.getMinutes() + 30);
+            const pad = n => String(n).padStart(2, '0');
+            now = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+          }
+          const del = new Date();
+          del.setDate(del.getDate() + 14);
+          const deleteAt = del.toISOString().slice(0, 10);
+          const prevPhotos = live.customerPhotos || (live.customerPhoto ? [live.customerPhoto] : []);
+          if (prevPhotos.length) {
+            live.previousAccidentPhotos = (live.previousAccidentPhotos || []).concat(prevPhotos.map(src => ({ src, deleteAt, customer: live.customerName || '', sinceTime: live.sinceTime || '' })));
+          }
+          live.customerPhotos = [];
+          live.customerPhoto = '';
+          live.accidentPhotosDeleteAt = '';
+          const customer = live.customerName || '';
+          live.customerName = '';
+          live.customerPhone = '';
+          live.status = 'in_shop';
+          live.reserved = !!live.preReserve;
+          live.returnedAt = now;
+          live.sinceTime = now;
+          live.expectedReturn = '';
+          live.locationNote = btn.dataset.returnLocation;
+          live.updatedBy = state.currentStaff;
+          applyReturnMemo(live, live.memo);
+          live.memo = live.shopMemo || '';
+          live.parkingPhotos = [];
+          state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: live.id, type: 'in_shop', timestamp: now, location: live.locationNote, customer, staff: state.currentStaff, note: '반납' });
+          closeModal();
+          saveState();
+          renderAll();
+          showToast('반납 처리했습니다. 반납시간이 자동 적용됐어요.');
+        });
+      });
+    }
+
+    let lastPhotoTap = { id: '', time: 0 };
+    function photoDoubleTap(carId) {
+      const now = Date.now();
+      if (lastPhotoTap.id === carId && now - lastPhotoTap.time < 400) {
+        lastPhotoTap = { id: '', time: 0 };
+        const car = state.vehicles.find(v => v.id === carId);
+        if (!car) return;
+        if (car.status !== 'in_shop') { returnVehicle(carId, true); return; }
+        openModal(`
+          <div class="p-6 space-y-5">
+            <div class="flex items-start justify-between gap-3">
+              <h3 class="text-base font-black text-slate-900">${escapeHtml(car.name)} ${escapeHtml(car.plate)}</h3>
+              <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 cursor-pointer">✕</button>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <button type="button" onclick="openStatusModal('${car.id}', 'parked_outside')" class="aspect-square rounded-2xl bg-amber-500 text-white text-lg font-extrabold cursor-pointer">외부주차</button>
+              <button type="button" onclick="openStatusModal('${car.id}', 'lent_out')" class="aspect-square rounded-2xl bg-blue-600 text-white text-lg font-extrabold cursor-pointer">대차출고</button>
+            </div>
+          </div>`);
+        const bd = document.getElementById('modalBackdrop');
+        bd.classList.remove('items-end'); bd.classList.add('items-center','p-4');
+        const btns = document.querySelectorAll('#modalContent button');
+        btns.forEach(b => { b.style.pointerEvents = 'none'; });
+        setTimeout(() => btns.forEach(b => { b.style.pointerEvents = ''; }), 500);
+      } else {
+        lastPhotoTap = { id: carId, time: now };
+      }
+    }
+
+    function vehicleClassRank(car) {
+      const plate = (car.plate || '').replace(/\s/g, '');
+      if (['317저6807', '55도0336', '64주1339'].includes(plate)) return 9;
+      const name = car.name || '';
+      if (/모닝|레이|스파크|캐스퍼/.test(name)) return 0;
+      if (/아반떼|K3|크루즈|셀토스/.test(name)) return 1;
+      if (/K5|쏘나타/.test(name)) return 2;
+      if (/포터/.test(name)) return 3;
+      if (/K7|K8|그랜저/.test(name)) return 4;
+      return 5;
+    }
+
+    function renderCards() {
+      const list = getFilteredVehicles();
+      const grid = document.getElementById('cardsGrid');
+      if (list.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white border border-slate-200 rounded-2xl p-10 text-center text-slate-500 text-sm">조건에 맞는 차량이 없습니다.</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(car => {
+        const meta = STATUS_META[car.status] || STATUS_META.in_shop;
+        const alerts = getVehicleAlertCount(car);
+        const earliest = alerts.earliest;
+        const photoSrc = getCarPhoto(car);
+
+        let statusDetailHtml = '';
+        if (car.status === 'lent_out') {
+          statusDetailHtml = `
+            <div class="bg-blue-50/90 border border-blue-100 rounded-xl p-3 space-y-1.5 text-sm">
+              <div class="flex flex-nowrap items-start justify-between gap-2">
+                ${car.customerName ? `<span class="font-extrabold text-blue-900 text-base min-w-0" style="word-break:keep-all">고객: ${(() => { const parts = escapeHtml(car.customerName).split(' '); return parts.length > 1 ? `<span class="whitespace-nowrap">${parts[0]}</span><span class="block whitespace-nowrap">${parts.slice(1).join(' ')}</span>` : `<span class="whitespace-nowrap">${parts[0]}</span>`; })()}</span>` : `<button type="button" onclick="openStatusModal('${car.id}', 'lent_out')" class="font-extrabold text-blue-700 text-base underline underline-offset-2 cursor-pointer">고객정보입력</button>`}
+                <span class="shrink-0 flex flex-col items-end gap-4"><span class="whitespace-nowrap text-sm pt-0.5">${phoneLinkHtml(car.customerPhone)}</span><button type="button" onclick="viewAccidentPhotos('${car.id}', '${escapeHtml(car.customerName || '')}', 'current')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-bold cursor-pointer"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>고객차사진</button></span>
+              </div>
+              <div class="text-blue-800 flex items-start justify-between gap-2">
+                <span class="flex items-start gap-1 min-w-0">
+                  <span class="shrink-0">📍</span>
+                  <span class="font-medium">${escapeHtml(car.locationNote || '장소 미입력')}</span>
+                </span>
+              </div>
+              <div class="text-blue-800 flex items-center justify-between pt-0.5 text-sm font-bold">
+                <span>출고: ${formatDateTimeShort(car.sinceTime)}</span>
+                <span class="font-bold text-blue-800">반납예정: ${formatDateOnly(car.expectedReturn)}</span>
+              </div>
+            </div>
+          `;
+        } else if (car.status === 'parked_outside') {
+          statusDetailHtml = `
+            <div class="bg-amber-50/90 border border-amber-100 rounded-xl p-3 space-y-1.5 text-sm">
+              <div class="text-amber-900 font-bold flex items-start justify-between gap-2">
+                <span class="flex items-start gap-1 min-w-0"><span class="shrink-0">🅿️</span><span>주차 위치: ${escapeHtml(car.locationNote || '외부 위치 미입력')}</span></span>
+                <button type="button" onclick="viewParkingPhotos('${car.id}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500 text-white text-xs font-bold cursor-pointer">📷 주차사진${car.parkingPhotos?.length ? ' ' + car.parkingPhotos.length : ''}</button>
+              </div>
+              <div class="text-amber-800 flex items-center justify-between text-sm font-bold">
+                <span>주차시각: ${formatDateTimeShort(car.sinceTime)}</span>
+                <span>담당: ${escapeHtml(car.updatedBy || '-')}</span>
+              </div>
+              ${(car.customerCar || car.repairDue) ? `<div class="text-amber-900 text-sm font-bold flex items-center justify-between gap-2"><span>수리차: ${escapeHtml(car.customerCar || '-')}</span><span>수리완료예정: ${car.repairDue ? formatDateOnly(car.repairDue) : '-'}</span></div>` : ''}
+            </div>
+          `;
+        } else {
+          statusDetailHtml = `
+            <div class="bg-emerald-50/90 border border-emerald-100 rounded-xl p-3 space-y-1.5 text-sm">
+              <div class="text-emerald-900 font-bold flex items-start gap-1">
+                <span class="shrink-0">🏢</span>
+                <span>위치: ${escapeHtml(car.locationNote || '공장 내 대기')}</span>
+              </div>
+              <div class="text-emerald-800 flex flex-wrap items-center justify-between gap-x-3 text-sm font-bold">
+                <span>입고시각: ${formatDateTimeShort(car.sinceTime)}</span>
+                ${car.returnedAt ? `<span>반납시간: ${formatDateTimeShort(car.returnedAt)}</span>` : ''}
+                <span>담당: ${escapeHtml(car.updatedBy || '-')}</span>
+              </div>
+              <div class="flex items-center justify-between pt-1">
+                <label class="flex items-center gap-2 cursor-pointer select-none">
+                  <input type="checkbox" ${car.reserved ? 'checked' : ''} onchange="toggleReserved('${car.id}', this.checked)" class="w-4 h-4 accent-red-600 cursor-pointer" />
+                  <span class="font-bold ${car.reserved ? 'text-red-600' : 'text-emerald-900'}">예약</span>
+                </label>
+                ${car.consumables?.insurance?.age ? `<span class="font-bold text-emerald-900">${escapeHtml(car.consumables.insurance.age)}</span>` : ''}
+              </div>
+            </div>
+          `;
+        }
+
+        const alertPill = alerts.total > 0
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white shadow-sm">🔧 점검 ${alerts.total}</span>`
+          : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/90 text-slate-700 shadow-xs">✓ 양호</span>`;
+
+        const nextMaintText = earliest
+          ? `${earliest.label} (${earliest.nextDate})`
+          : '등록된 일정 없음';
+
+        return `
+          <article class="vehicle-card bg-white rounded-2xl border ${meta.border} shadow-xs overflow-hidden flex flex-col">
+            <div class="status-img-wrap h-44 bg-slate-200" onclick="photoDoubleTap('${car.id}')">
+              <img src="${photoSrc}" alt="${escapeHtml(car.name)}" class="w-full h-full object-cover" />
+              <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-900/15 to-black/25"></div>
+              <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border shadow-sm ${meta.badgeBg}">
+                  <span class="w-2 h-2 rounded-full ${meta.dot}"></span>
+                  ${meta.label}
+                </span>
+              </div>
+              ${car.status === 'in_shop' ? `<div class="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                ${alertPill}
+              </div>` : (() => { const insurer = (car.consumables?.insurance?.insurer || '').trim(); if (!insurer) return ''; const numbers = {'삼성':'1588-5114','현대':'1588-5656','DB':'1588-0100','KB':'1544-0114','메리츠':'1566-7711','한화':'1566-8000','롯데':'1588-3344','흥국':'1688-1688','MG':'1588-5959','캐롯':'1566-0300','AXA':'1566-1566'}; const key = Object.keys(numbers).find(k => insurer.includes(k)); const num = key ? numbers[key] : ''; return `<div class="absolute top-2.5 right-2.5">${num ? `<a href="tel:${num}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/95 text-blue-800 shadow-sm">📞 ${escapeHtml(key)}</a>` : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/95 text-slate-700 shadow-sm">${escapeHtml(insurer.slice(0,2))}</span>`}</div>`; })()}
+              ${car.reserved ? `<div class="absolute top-10 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-red-600 text-white text-sm font-extrabold shadow-lg border-2 border-white tracking-widest">예약</div>` : ''}
+              ${car.fault ? `<div class="absolute ${car.reserved ? 'top-20' : 'top-10'} left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-red-600 text-white text-sm font-extrabold shadow-lg border-2 border-white tracking-widest">고장</div>` : ''}
+              <div class="absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2 text-white">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="plate-badge inline-block px-2 py-0.5 rounded-md bg-white text-slate-900 text-xs font-extrabold shadow-xs">${escapeHtml(car.plate)}</span>
+                    <span class="text-[11px] text-slate-200 font-medium">${escapeHtml(car.color)} · ${Number(car.mileage).toLocaleString()}km</span>
+                  </div>
+                  <h3 class="text-base font-extrabold leading-tight drop-shadow mt-1 truncate">${escapeHtml(car.name)}</h3>
+                </div>
+                <button type="button" onclick="${car.status === 'lent_out' ? `returnVehicle('${car.id}')` : car.status === 'parked_outside' ? `returnVehicle('${car.id}')` : `openCarDetailModal('${car.id}')`}" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 backdrop-blur-md text-white text-[11px] font-bold border border-white/25 transition cursor-pointer" title="${car.status === 'lent_out' ? '선반납' : car.status === 'parked_outside' ? '빠른입고' : '차량명·번호판·사진 수정'}">
+                  ${car.status === 'in_shop' ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>' : '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 14L4 9l5-5"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 9h10a6 6 0 016 6v1"/></svg>'}
+                  ${car.status === 'lent_out' ? '선반납' : car.status === 'parked_outside' ? '빠른입고' : '수정'}
+                </button>
+              </div>
+            </div>
+
+            <div class="p-3.5 flex-1 flex flex-col justify-between space-y-2.5">
+              <div class="space-y-2">
+                ${statusDetailHtml}
+
+                ${car.status === 'in_shop' ? `<div class="flex items-center justify-between text-xs px-1">
+                  <span class="text-slate-500">다음 소모품</span>
+                  <span class="font-semibold ${earliest && earliest.diff <= 14 ? 'text-rose-600' : 'text-slate-700'}">${escapeHtml(nextMaintText)}</span>
+                </div>` : ''}
+
+                ${car.preReserve ? `<p class="text-xs font-bold text-red-600 bg-red-50 rounded-xl px-2.5 py-1.5 border border-red-100">선예약: ${escapeHtml(car.preReserve)}</p>` : (car.memo ? `<p class="text-xs text-slate-600 bg-slate-50 rounded-xl px-2.5 py-1.5 border border-slate-100">💬 ${escapeHtml(car.memo)}</p>` : '')}
+              </div>
+
+              <div class="pt-2 border-t border-slate-100 grid grid-cols-4 gap-1.5">
+                <button onclick="openStatusModal('${car.id}', 'in_shop')" class="py-2 px-1 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                  car.status === 'in_shop' ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50'
+                }">공장입고</button>
+                <button onclick="openStatusModal('${car.id}', 'parked_outside')" class="py-2 px-1 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                  car.status === 'parked_outside' ? 'bg-amber-500 text-white border-amber-500 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50'
+                }">외부주차</button>
+                <button onclick="openStatusModal('${car.id}', 'lent_out')" class="py-2 px-1 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                  car.status === 'lent_out' ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-blue-50'
+                }">대차출고</button>
+                <button onclick="openCarDetailModal('${car.id}')" class="py-2 px-1 rounded-xl text-[11px] font-bold bg-slate-900 text-white hover:bg-slate-700 transition cursor-pointer">정보·소모품</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderZones() {
+      const zones = [
+        { key: 'in_shop', title: '🏢 공장 내부 대기', desc: '바로 대차 출고 가능', headerCls: 'bg-emerald-50 border-emerald-200 text-emerald-900' },
+        { key: 'parked_outside', title: '🅿️ 외부 주차 구역', desc: '공장 외부 주차 위치 확인', headerCls: 'bg-amber-50 border-amber-200 text-amber-900' },
+        { key: 'lent_out', title: '🚗 고객 대차 중', desc: '대여 장소 · 반납 예정 시간', headerCls: 'bg-blue-50 border-blue-200 text-blue-900' }
+      ];
+
+      document.getElementById('zonesBoard').innerHTML = zones.map(z => {
+        const cars = state.vehicles.filter(v => v.status === z.key);
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col shadow-xs">
+            <div class="p-3.5 border-b ${z.headerCls} flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-bold">${z.title}</h3>
+                <p class="text-[11px] opacity-80">${z.desc}</p>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-white/90">${cars.length}대</span>
+            </div>
+            <div class="p-3 space-y-2.5 flex-1">
+              ${cars.length === 0 ? '<p class="text-xs text-slate-400 text-center py-8">해당 구역에 차량이 없습니다.</p>' : cars.map(c => `
+                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-slate-300 transition flex items-center gap-3">
+                  <img src="${getCarPhoto(c)}" alt="${escapeHtml(c.name)}" class="w-16 h-14 rounded-lg object-cover shrink-0 border border-slate-200" />
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex items-center justify-between gap-1.5">
+                      <span class="text-sm font-bold text-slate-900 truncate">${escapeHtml(c.name)}</span>
+                      <span class="plate-badge shrink-0 text-[11px] font-bold text-slate-700 bg-white border border-slate-200 px-1.5 py-0.5 rounded">${escapeHtml(c.plate)}</span>
+                    </div>
+                    <p class="text-xs text-slate-600 truncate">
+                      ${z.key === 'lent_out' ? `👤 ${escapeHtml(c.customerName || '고객')} · 📍 ${escapeHtml(c.locationNote)}` : `📍 ${escapeHtml(c.locationNote || '-')}`}
+                    </p>
+                    <div class="flex items-center justify-between text-[11px] text-slate-500">
+                      <span>${z.key === 'lent_out' ? `반납예정 ${formatDateOnly(c.expectedReturn)}` : z.key === 'parked_outside' ? `수리완료예정 ${c.repairDue ? formatDateOnly(c.repairDue) : '-'}` : formatDateTimeShort(c.sinceTime)}</span>
+                      <div class="flex items-center gap-1">
+                        <button onclick="openStatusModal('${c.id}', '${z.key === 'in_shop' ? 'lent_out' : 'in_shop'}')" class="px-2 py-0.5 rounded-md bg-slate-900 text-white font-semibold hover:bg-slate-700 cursor-pointer">
+                          ${z.key === 'in_shop' ? '대차출고' : '공장입고'}
+                        </button>
+                        <button onclick="openCarDetailModal('${c.id}')" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-100 cursor-pointer">수정</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderConsumables() {
+      const container = document.getElementById('consumablesContainer');
+      // Mobile-friendly card view on small screens + clean table on md+
+      const mobileCards = `
+        <div class="grid grid-cols-1 gap-2.5 md:hidden">
+          ${state.vehicles.map(car => {
+            const alerts = getVehicleAlertCount(car);
+            return `
+              <div class="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2.5 shadow-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <img src="${getCarPhoto(car)}" alt="${escapeHtml(car.name)}" class="w-12 h-10 rounded-lg object-cover shrink-0 border border-slate-200" />
+                    <div class="min-w-0">
+                      <div class="font-bold text-sm text-slate-900 truncate">${escapeHtml(car.name)}</div>
+                      <div class="text-xs text-slate-500">${escapeHtml(car.plate)} · ${Number(car.mileage).toLocaleString()}km</div>
+                    </div>
+                  </div>
+                  <button onclick="openCarDetailModal('${car.id}')" class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer">관리</button>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  ${CONSUMABLE_TYPES.map(ct => {
+                    const item = car.consumables?.[ct.key] || { lastDate: '', nextDate: '' };
+                    const st = getConsumableStatus(item.nextDate);
+                    return `
+                      <div class="p-2 rounded-xl bg-slate-50 border border-slate-100 flex flex-col justify-between gap-1">
+                        <div class="flex items-center justify-between gap-1">
+                          <span class="text-[11px] font-bold text-slate-700 truncate">${ct.label}</span>
+                          <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${st.cls}">${st.label}</span>
+                        </div>
+                        <span class="text-[10px] text-slate-400">${ct.key === 'insurance' ? '만기' : '예정'}: ${escapeHtml(item.nextDate || '-')}${ct.key === 'insurance' && item.insurer ? ' · ' + escapeHtml(item.insurer) : ''}</span>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      const desktopTable = `
+        <div class="hidden md:block bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[780px]">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600">
+                  <th class="py-3 px-4">차량 / 번호판</th>
+                  ${CONSUMABLE_TYPES.map(ct => `<th class="py-3 px-3">${ct.label}</th>`).join('')}
+                  <th class="py-3 px-3 text-right">관리</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${state.vehicles.map(car => `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="py-3 px-4">
+                      <div class="flex items-center gap-2.5">
+                        <img src="${getCarPhoto(car)}" alt="${escapeHtml(car.name)}" class="w-11 h-9 rounded-lg object-cover border border-slate-200 shrink-0" />
+                        <div>
+                          <div class="font-bold text-slate-900">${escapeHtml(car.name)}</div>
+                          <div class="text-slate-500">${escapeHtml(car.plate)} · ${Number(car.mileage).toLocaleString()}km</div>
+                        </div>
+                      </div>
+                    </td>
+                    ${CONSUMABLE_TYPES.map(ct => {
+                      const item = car.consumables?.[ct.key] || { lastDate: '', nextDate: '' };
+                      const st = getConsumableStatus(item.nextDate);
+                      return `
+                        <td class="py-3 px-3">
+                          <div class="space-y-1">
+                            <span class="inline-block px-2 py-0.5 rounded border text-[11px] font-semibold ${st.cls}">${st.label}</span>
+                            <div class="text-[11px] text-slate-500">${ct.key === 'insurance' ? '만기' : '예정'}: ${escapeHtml(item.nextDate || '-')}${ct.key === 'insurance' && item.insurer ? ' · ' + escapeHtml(item.insurer) : ''}</div>
+                          </div>
+                        </td>
+                      `;
+                    }).join('')}
+                    <td class="py-3 px-3 text-right">
+                      <button onclick="openCarDetailModal('${car.id}')" class="px-2.5 py-1.5 rounded-xl bg-slate-900 text-white font-semibold hover:bg-slate-700 transition cursor-pointer">수정·점검</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      container.innerHTML = mobileCards + desktopTable;
+    }
+
+    function openFullPhoto(el) {
+      const modal = el.closest('#modalContent') || document;
+      const imgs = Array.from(modal.querySelectorAll('img[onclick*="openFullPhoto"]'));
+      const srcs = imgs.length ? imgs.map(i => i.currentSrc || i.src) : [el.currentSrc || el.src];
+      let idx = Math.max(0, imgs.indexOf(el));
+      const old = document.getElementById('fullPhotoOverlay');
+      if (old) old.remove();
+      const ov = document.createElement('div');
+      ov.id = 'fullPhotoOverlay';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#000;display:flex;align-items:center;justify-content:center;touch-action:pan-y';
+      ov.innerHTML = `<img id="fullPhotoImg" src="${srcs[idx]}" alt="크게 보기" style="width:100%;height:100%;object-fit:contain" />
+        <span id="fullPhotoCount" style="position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;padding:3px 12px;border-radius:9999px;font-size:13px;font-weight:700">${idx + 1} / ${srcs.length}</span>
+        <button type="button" onclick="document.getElementById('fullPhotoOverlay').remove()" style="position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:9999px;background:rgba(255,255,255,.9);color:#111;font-size:20px;font-weight:800;border:none;cursor:pointer">✕</button>`;
+      document.body.appendChild(ov);
+      const imgEl = ov.querySelector('#fullPhotoImg');
+      const countEl = ov.querySelector('#fullPhotoCount');
+      function show(n) {
+        idx = (n + srcs.length) % srcs.length;
+        imgEl.src = srcs[idx];
+        countEl.textContent = (idx + 1) + ' / ' + srcs.length;
+      }
+      let startX = null;
+      ov.addEventListener('touchstart', e => { startX = e.changedTouches[0].clientX; }, { passive: true });
+      ov.addEventListener('touchend', e => {
+        if (startX === null) return;
+        const dx = e.changedTouches[0].clientX - startX;
+        startX = null;
+        if (Math.abs(dx) < 40) return;
+        show(idx + (dx < 0 ? 1 : -1));
+      }, { passive: true });
+    }
+
+    function viewParkingPhotos(carId) {
+      const car = state.vehicles.find(v => v.id === carId);
+      if (!car) return;
+      const photos = car.parkingPhotos || [];
+      openModal(`
+        <div class="p-5 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <h3 class="text-base font-black text-slate-900">${escapeHtml(car.name)} ${escapeHtml(car.plate)} 주차사진</h3>
+            <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 cursor-pointer">✕</button>
+          </div>
+          ${photos.length ? `<div class="grid grid-cols-2 gap-2">${photos.map((src, i) => `<div class="relative"><img src="${src}" onclick="openFullPhoto(this)" class="w-full h-36 object-cover rounded-xl cursor-pointer" /><button type="button" onclick="deleteParkingPhoto('${car.id}', ${i})" class="absolute top-1 right-1 w-7 h-7 rounded-full bg-red-600 text-white text-xs font-bold cursor-pointer">✕</button></div>`).join('')}</div>` : '<p class="text-sm text-slate-500">아직 주차사진이 없어요.</p>'}
+          <label class="block text-center px-3 py-3 rounded-xl bg-blue-600 text-white text-sm font-bold cursor-pointer">사진 추가<input type="file" accept="image/*" multiple class="hidden" onchange="addParkingPhotos('${car.id}', this)" /></label>
+        </div>`);
+    }
+    function totalPhotoCount() {
+      let n = 0;
+      state.vehicles.forEach(v => { if (v.customPhoto) n++; n += (v.customerPhotos || []).length + (v.parkingPhotos || []).length + (v.previousAccidentPhotos || []).length; });
+      return n;
+    }
+    async function addParkingPhotos(carId, input) {
+      const car = state.vehicles.find(v => v.id === carId);
+      if (!car) return;
+      car.parkingPhotos = car.parkingPhotos || [];
+      let added = 0;
+      for (const file of Array.from(input.files || [])) {
+        if (car.parkingPhotos.length >= 6 || totalPhotoCount() >= 65) { showToast('사진은 최대 65장까지예요.'); break; }
+        try { car.parkingPhotos.push(await compressImageFile(file, 720, 0.62)); added++; } catch (e) {}
+      }
+      saveState(); renderAll();
+      showToast('주차사진 ' + added + '장을 추가했어요.');
+      viewParkingPhotos(carId);
+    }
+    function deleteParkingPhoto(carId, idx) {
+      const car = state.vehicles.find(v => v.id === carId);
+      if (!car) return;
+      (car.parkingPhotos || []).splice(idx, 1);
+      saveState(); renderAll();
+      viewParkingPhotos(carId);
+    }
+
+    function viewAccidentPhotos(carId, customerName, mode) {
+      const car = state.vehicles.find(v => v.id === carId);
+      if (!car) return;
+      const allCurrent = car.customerPhotos || (car.customerPhoto ? [car.customerPhoto] : []);
+      const allPrevious = car.previousAccidentPhotos || [];
+      let current = [], previous = [];
+      if (mode === 'current') {
+        current = allCurrent;
+      } else if (customerName && car.status === 'lent_out' && (car.customerName || '') === customerName) {
+        current = allCurrent;
+      } else {
+        previous = allPrevious.filter(ph => !ph.customer || ph.customer === customerName);
+      }
+      openModal(`
+        <div class="p-5 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <h3 class="text-base font-black text-slate-900">${customerName ? escapeHtml(customerName) + ' 사고사진 및 동의서' : escapeHtml(car.name + ' ' + car.plate) + ' 사고사진 및 동의서'}</h3>
+            <div class="flex items-center gap-2 shrink-0">
+              ${mode === 'current' ? `<button type="button" onclick="document.getElementById('addCustomerPhotoInput').click()" class="px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold cursor-pointer">추가</button><input id="addCustomerPhotoInput" type="file" accept="image/*" multiple class="hidden" onchange="addCustomerPhotos('${car.id}', this)" />` : ''}
+              <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 cursor-pointer shrink-0">✕</button>
+            </div>
+          </div>
+          ${current.length ? `<div class="space-y-2"><p class="text-xs font-bold text-slate-700">현재 대차 (${current.length}장)</p><div class="grid grid-cols-2 gap-2">${current.map(src => `<img src="${src}" alt="사고사진 및 동의서" onclick="openFullPhoto(this)" class="w-full h-36 object-cover rounded-xl border border-slate-200 cursor-pointer" />`).join('')}</div></div>` : ''}
+          ${previous.length ? `<div class="space-y-2"><p class="text-xs font-bold text-slate-700">대차 끝난 사진 (${previous.length}장)</p><div class="grid grid-cols-2 gap-2">${previous.map(ph => `<div class="space-y-1"><img src="${ph.src}" alt="이전 사고사진 및 동의서" onclick="openFullPhoto(this)" class="w-full h-36 object-cover rounded-xl border border-slate-200 cursor-pointer" /><p class="text-[10px] text-slate-500 text-center">${ph.deleteAt} 삭제</p></div>`).join('')}</div></div>` : ''}
+          ${(!current.length && !previous.length) ? '<p class="text-sm text-slate-500 text-center py-6">등록된 사진이 없어요.</p>' : ''}
+        </div>`);
+    }
+
+    async function addCustomerPhotos(carId, input) {
+      const car = state.vehicles.find(v => v.id === carId);
+      const files = Array.from(input.files || []);
+      if (!car || !files.length) return;
+      const photos = Array.isArray(car.customerPhotos) ? [...car.customerPhotos] : (car.customerPhoto ? [car.customerPhoto] : []);
+      let added = 0;
+      for (const file of files.slice(0, Math.max(0, Math.min(6 - photos.length, 65 - totalPhotoCount())))) {
+        try { photos.push(await compressImageFile(file, 720, 0.62)); added++; } catch (e) {}
+      }
+      if (!added) { showToast(totalPhotoCount() >= 65 ? '사진은 최대 65장까지예요.' : '사진은 최대 6장까지예요.'); return; }
+      car.customerPhotos = photos;
+      car.customerPhoto = '';
+      saveState();
+      showToast('사진 ' + added + '장을 추가했어요.');
+      viewAccidentPhotos(carId, car.customerName || '', 'current');
+    }
+
+    function renderTimeline() {
+      const vFilterEl = document.getElementById('timelineVehicleFilter');
+      const prevV = vFilterEl.value;
+      vFilterEl.innerHTML = `<option value="all">전체 차량 (${state.vehicles.length}대)</option>` +
+        [...state.vehicles].sort((a,b)=>vehicleClassRank(a)-vehicleClassRank(b)).map(v => `<option value="${v.id}" ${prevV === v.id ? 'selected' : ''}>${escapeHtml(v.name)} (${escapeHtml(v.plate)})</option>`).join('');
+
+      const vFilter = vFilterEl.value;
+      const tFilter = document.getElementById('timelineTypeFilter').value;
+
+      const q = (document.getElementById('timelineSearch')?.value || '').trim().toLowerCase().replace(/\s/g, '');
+      const hideTimelineIds = new Set();
+      const sortedTimeline = [...state.timeline].sort((a,b)=>(b.timestamp||'').localeCompare(a.timestamp||''));
+      const lastTypeByVehicle = {};
+      sortedTimeline.forEach(item => {
+        if ((item.type === 'in_shop' || item.type === 'parked_outside') && lastTypeByVehicle[item.vehicleId] === item.type) hideTimelineIds.add(item.id + '|' + item.vehicleId);
+        else lastTypeByVehicle[item.vehicleId] = item.type;
+      });
+      const filtered = state.timeline
+        .filter(item => !hideTimelineIds.has(item.id + '|' + item.vehicleId))
+        .filter(item => !(item.type === 'service' && ['예약 표시','예약 해제'].includes((item.note || '').trim())))
+        .filter(item => (vFilter === 'all' || item.vehicleId === vFilter) && (tFilter === 'all' || item.type === tFilter))
+        .filter(item => {
+          if (!q) return true;
+          const car = state.vehicles.find(v => v.id === item.vehicleId);
+          const hay = [car?.name, car?.plate, item.customer, item.location, item.note, item.staff, item.timestamp].join(' ').toLowerCase().replace(/\s/g, '');
+          return hay.includes(q);
+        })
+        .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+
+      const listEl = document.getElementById('timelineList');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<p class="text-center text-sm text-slate-400 py-8">표시할 타임라인 기록이 없습니다.</p>`;
+        return;
+      }
+
+      const typeBadge = {
+        lent_out: { text: '대차 출고', cls: 'bg-blue-100 text-blue-800', dot: 'bg-blue-500' },
+        parked_outside: { text: '외부 주차', cls: 'bg-amber-100 text-amber-800', dot: 'bg-amber-500' },
+        in_shop: { text: '공장 입고', cls: 'bg-emerald-100 text-emerald-800', dot: 'bg-emerald-500' },
+        service: { text: '소모품·정보', cls: 'bg-purple-100 text-purple-800', dot: 'bg-purple-500' }
+      };
+
+      listEl.innerHTML = `
+        <div class="relative pl-6 border-l-2 border-slate-200 space-y-4">
+          ${filtered.map(item => {
+            const car = state.vehicles.find(v => v.id === item.vehicleId);
+            const tb = typeBadge[item.type] || typeBadge.in_shop;
+            return `
+              <div class="relative">
+                <span class="absolute -left-[31px] top-1.5 w-3.5 h-3.5 rounded-full border-2 border-white ${tb.dot} shadow-sm"></span>
+                <div class="timeline-item bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-1.5 select-none" data-tlid="${escapeHtml(item.id || '')}" style="-webkit-touch-callout:none">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded-md text-[11px] md:text-sm font-bold ${tb.cls}">${tb.text}</span>
+                      <span class="text-sm md:text-lg font-bold text-slate-900">${car ? escapeHtml(car.name + ' (' + car.plate + ')') : '삭제된 차량'}</span>
+                    </div>
+                    <span class="text-[11px] md:text-sm font-medium text-slate-500">${formatDateTimeShort(item.timestamp)} · ${escapeHtml(item.staff || '-')}</span>
+                  </div>
+                  <div class="text-xs md:text-base text-slate-700 flex flex-wrap gap-x-4 gap-y-1">
+                    ${item.location && item.type !== 'service' ? `<span>📍 장소: <strong>${escapeHtml(item.location)}</strong></span>` : ''}
+                    ${item.customer ? `<span>👤 고객: <strong>${customerWithPhoneHtml(item.customer)}</strong></span>` : ''}
+                    ${item.type === 'lent_out' && car && item.customer && ((car.customerPhotos && car.customerPhotos.length) || car.customerPhoto || (car.previousAccidentPhotos && car.previousAccidentPhotos.length)) ? `<button type="button" onclick="viewAccidentPhotos('${car.id}', '${escapeHtml((item.customer || '').replace(/\s*\(.*\)$/, ''))}')" class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[11px] font-bold cursor-pointer">사진 보기</button>` : ''}
+                  </div>
+                  ${item.type === 'lent_out' ? (() => { const nextLent = state.timeline.filter(x => x.vehicleId === item.vehicleId && x.type === 'lent_out' && (x.timestamp || '') > (item.timestamp || '')).sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''))[0]; const stillOut = car && car.status === 'lent_out' && !nextLent; const ret = stillOut ? null : state.timeline.filter(x => x.vehicleId === item.vehicleId && ['in_shop','parked_outside'].includes(x.type) && (x.timestamp || '') >= (item.timestamp || '') && (!nextLent || (x.timestamp || '') < (nextLent.timestamp || ''))).sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''))[0]; return `<div class="flex items-center gap-4 text-xs md:text-base font-semibold"><span class="text-emerald-700">출고시간: ${formatDateTimeShort(item.timestamp)}</span>${ret ? `<span class="text-orange-600 whitespace-nowrap">반납시간: ${formatDateTimeShort(ret.timestamp)}</span>` : ''}</div>`; })() : ''}
+                  ${item.type === 'parked_outside' && car && car.customerCar ? `<p class="text-xs md:text-base text-slate-500">수리차: ${escapeHtml(car.customerCar)}</p>` : ''}
+                  ${item.type !== 'parked_outside' && item.note && !(item.type === 'lent_out' && ((item.note || '').startsWith('반납예정') || (item.note || '').startsWith('예상반납')) && (() => { const nl = state.timeline.filter(x => x.vehicleId === item.vehicleId && x.type === 'lent_out' && (x.timestamp || '') > (item.timestamp || '')).sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''))[0]; const so = car && car.status === 'lent_out' && !nl; return !so && state.timeline.some(x => x.vehicleId === item.vehicleId && ['in_shop','parked_outside'].includes(x.type) && (x.timestamp || '') >= (item.timestamp || '') && (!nl || (x.timestamp || '') < (nl.timestamp || ''))); })()) ? `<p class="text-xs md:text-base text-slate-500">💬 ${escapeHtml(item.note)}</p>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <p class="text-[11px] text-slate-400 text-center pt-2">기록을 오래 누르면 삭제할 수 있어요.</p>
+      `;
+      bindTimelineLongPress(listEl);
+    }
+
+    function bindTimelineLongPress(listEl) {
+      if (listEl.dataset.longPressBound) return;
+      listEl.dataset.longPressBound = '1';
+      let timer = null, startX = 0, startY = 0;
+      const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+      listEl.addEventListener('touchstart', e => {
+        const el = e.target.closest('.timeline-item');
+        if (!el || e.target.closest('a,button')) return;
+        startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+        cancel();
+        timer = setTimeout(() => {
+          timer = null;
+          const id = el.dataset.tlid;
+          const item = state.timeline.find(x => x.id === id);
+          if (!item) return;
+          const car = state.vehicles.find(v => v.id === item.vehicleId);
+          openModal(`
+            <div class="p-5 space-y-4">
+              <h3 class="text-base font-black text-slate-900">이 기록을 삭제할까요?</h3>
+              <p class="text-sm text-slate-600">${car ? escapeHtml(car.name + ' (' + car.plate + ')') : ''}<br>${formatDateTimeShort(item.timestamp)}${item.customer ? ' · 고객 ' + escapeHtml(item.customer) : ''}</p>
+              <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 text-slate-600 cursor-pointer">취소</button>
+                <button type="button" id="tlDeleteBtn" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-red-600 text-white cursor-pointer">삭제</button>
+              </div>
+            </div>`);
+          document.getElementById('tlDeleteBtn').addEventListener('click', () => {
+            state.timeline = state.timeline.filter(x => x.id !== id);
+            saveState();
+            closeModal();
+            renderAll();
+            showToast('기록을 삭제했어요.');
+          });
+        }, 600);
+      }, { passive: true });
+      listEl.addEventListener('touchmove', e => {
+        if (Math.abs(e.touches[0].clientX - startX) > 10 || Math.abs(e.touches[0].clientY - startY) > 10) cancel();
+      }, { passive: true });
+      listEl.addEventListener('touchend', cancel);
+      listEl.addEventListener('touchcancel', cancel);
+      listEl.addEventListener('contextmenu', e => { if (e.target.closest('.timeline-item')) e.preventDefault(); });
+    }
+
+    function generateKakaoReport() {
+      const inShop = state.vehicles.filter(v => v.status === 'in_shop' && !/K[78]/i.test(v.name || '') && (v.plate || '').replace(/\s/g,'') !== '64주1339');
+      let lines = [`[공장 내 대기 현황] (${TODAY_STR} 기준 / 작성: ${state.currentStaff})`, `공장내 대기 ${inShop.length}대`, ''];
+      lines.push('🏢 [공장 내 대기]');
+      if (inShop.length === 0) lines.push('- 없음');
+      inShop.forEach(c => lines.push(`- ${c.name}(${c.plate}): ${c.locationNote}`));
+      return lines.join('\n');
+    }
+
+    function copyTextFallback(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('클립보드에 복사되었습니다!')).catch(() => execCopy(text));
+      } else {
+        execCopy(text);
+      }
+    }
+
+    function execCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('클립보드에 복사되었습니다!');
+      } catch (e) {
+        showToast('복사에 실패했습니다. 직접 선택해 복사해주세요.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    const APPS_SCRIPT_SNIPPET = `// 허용된 4명의 사용자 키 (앱의 ID:PIN 형식)
+const ALLOWED_KEYS = ['u1:1111', 'u2:2222', 'u3:3333', 'u4:4444'];
+
+function isAuthorized(e) {
+  const key = (e && e.parameter && e.parameter.key) ? String(e.parameter.key) : '';
+  return ALLOWED_KEYS.indexOf(key) !== -1;
+}
+
+function doGet(e) {
+  if (!isAuthorized(e)) {
+    return ContentService.createTextOutput(JSON.stringify({ error: '접근 권한이 없습니다.' })).setMimeType(ContentService.MimeType.JSON);
+  }
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Data');
+  const json = sheet.getRange('A1').getValue() || '{}';
+  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+}
+function doPost(e) {
+  if (!isAuthorized(e)) {
+    return ContentService.createTextOutput(JSON.stringify({ error: '접근 권한이 없습니다.' })).setMimeType(ContentService.MimeType.JSON);
+  }
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Data');
+  sheet.getRange('A1').setValue(e.postData.contents);
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
+}`;
+
+    function renderShareView() {
+      const reportText = generateKakaoReport();
+      const savedUrl = getSheetUrl();
+      const container = document.getElementById('shareViewContainer');
+      container.innerHTML = `
+        <!-- App Identity Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3.5 shadow-xs">
+          <div class="flex items-center gap-3.5 min-w-0 flex-1">
+            <img src="${APP_ICON_DATA_URI}" alt="앱 아이콘" class="w-14 h-14 rounded-2xl shadow-sm border border-slate-200 shrink-0" />
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-sm sm:text-base font-extrabold text-slate-900">정비공장 대차 차량 통합 관리 앱</h2>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isStandaloneMode() ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'}">${isStandaloneMode() ? '앱 모드 실행 중' : '설치 가능'}</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">브라우저 메뉴에서 <strong>"홈 화면에 추가"</strong>를 누르면 스마트폰 앱처럼 아이콘과 함께 설치됩니다.</p>
+            </div>
+          </div>
+          <button type="button" id="shareInstallBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-500 cursor-pointer shrink-0">${isStandaloneMode() ? '앱 모드 실행 중' : (deferredInstallPrompt ? '원클릭 앱 설치' : '앱 설치 방법 보기')}</button>
+        </div>
+
+        <!-- 1. Google Sheets Sync -->
+        <div class="bg-white rounded-2xl border border-emerald-200 p-4 space-y-3 shadow-xs">
+          <div class="flex items-center justify-between">
+            <label class="text-sm font-bold text-emerald-950">1. 구글 시트 실시간 연동 (Apps Script)</label>
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${savedUrl ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">${savedUrl ? '연결됨' : '미연결'}</span>
+          </div>
+          <input id="sheetUrlInput" type="url" value="${escapeHtml(savedUrl)}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" id="saveAndPullSheetBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer">연결 및 불러오기</button>
+            <button type="button" id="pushSheetBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100 cursor-pointer">현재 데이터 시트에 저장</button>
+            ${savedUrl ? `<button type="button" id="disconnectSheetBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer ml-auto">연결 해제</button>` : ''}
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+              <input id="autoPollToggle" type="checkbox" ${isAutoPollEnabled() ? 'checked' : ''} class="rounded text-emerald-600" />
+              15초마다 자동 실시간 새로고침
+            </label>
+            <button type="button" id="copyInviteLinkBtn" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer">직원 초대 링크 복사</button>
+          </div>
+          <div>
+            <button type="button" id="toggleScriptBtn" class="text-[11px] font-semibold text-emerald-700 underline cursor-pointer">Apps Script 코드 보기 / 복사</button>
+            <div id="scriptCodeBox" class="hidden mt-2 space-y-1.5">
+              <pre class="text-[11px] bg-slate-900 text-slate-100 p-3 rounded-xl overflow-x-auto font-mono">${escapeHtml(APPS_SCRIPT_SNIPPET)}</pre>
+              <button type="button" id="copyScriptBtn" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-white hover:bg-slate-700 cursor-pointer">Apps Script 코드 복사</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. KakaoTalk Report -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-xs">
+          <div class="flex items-center justify-between">
+            <label class="text-sm font-bold text-slate-900">2. 카톡/문자 단톡방 현황 공유</label>
+            <button type="button" id="copyReportBtn" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-900 hover:bg-amber-500 cursor-pointer">현황 텍스트 복사</button>
+          </div>
+          <textarea id="reportPreview" rows="6" readonly class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-700 font-mono">${escapeHtml(reportText)}</textarea>
+          
+        </div>
+
+        <!-- 3. JSON Backup & Reset -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-xs">
+          <label class="text-sm font-bold text-slate-900 block">3. 데이터 백업 · 복원</label>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="exportJsonBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 cursor-pointer">JSON 백업 복사</button>
+            <button type="button" id="toggleImportBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">JSON 붙여넣기</button>
+          </div>
+          <div id="importBox" class="hidden space-y-2 pt-1">
+            <textarea id="importJsonInput" rows="3" placeholder="다른 직원이 보낸 JSON 데이터를 여기에 붙여넣으세요..." class="w-full text-xs border border-slate-300 rounded-xl p-2.5"></textarea>
+            <button type="button" id="applyImportBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer">데이터 적용하기</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-xs">
+          <label class="text-sm font-bold text-slate-900 block">4. 변경 전으로 돌아가기 (실수)</label>
+          <p class="text-xs text-slate-500">마지막 변경 직전 상태로 되돌려요.</p>
+          <button type="button" onclick="undoLastChange()" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 cursor-pointer">변경 전으로 돌아가기</button>
+        </div>
+      `;
+
+      const shareInstallBtn = document.getElementById('shareInstallBtn');
+      if (shareInstallBtn) {
+        shareInstallBtn.addEventListener('click', handleAppInstallClick);
+      }
+
+      document.getElementById('saveAndPullSheetBtn').addEventListener('click', async () => {
+        const url = document.getElementById('sheetUrlInput').value.trim();
+        if (!url.startsWith('https://')) {
+          showToast('https:// 로 시작하는 Apps Script 웹 앱 URL을 입력해주세요.');
+          return;
+        }
+        setSheetUrl(url);
+        await syncFromSheet(false, true);
+      });
+      document.getElementById('pushSheetBtn').addEventListener('click', async () => {
+        const url = document.getElementById('sheetUrlInput').value.trim();
+        if (!url.startsWith('https://')) {
+          showToast('https:// 로 시작하는 Apps Script 웹 앱 URL을 입력해주세요.');
+          return;
+        }
+        setSheetUrl(url);
+        await syncToSheet(false);
+      });
+      const discBtn = document.getElementById('disconnectSheetBtn');
+      if (discBtn) {
+        discBtn.addEventListener('click', () => {
+          setSheetUrl('');
+          renderShareView();
+          showToast('구글 시트 연결이 해제되었습니다.');
+        });
+      }
+      document.getElementById('toggleScriptBtn').addEventListener('click', () => {
+        document.getElementById('scriptCodeBox').classList.toggle('hidden');
+      });
+      document.getElementById('copyScriptBtn').addEventListener('click', () => {
+        copyTextFallback(APPS_SCRIPT_SNIPPET);
+      });
+      document.getElementById('autoPollToggle').addEventListener('change', (e) => {
+        setAutoPollEnabled(e.target.checked);
+        showToast(e.target.checked ? '15초마다 자동 새로고침이 켜졌습니다.' : '자동 새로고침이 꺼졌습니다.');
+      });
+      document.getElementById('copyInviteLinkBtn').addEventListener('click', () => {
+        const url = document.getElementById('sheetUrlInput').value.trim() || getSheetUrl();
+        if (!url.startsWith('https://')) {
+          showToast('먼저 구글 시트 웹 앱 URL을 입력해주세요.');
+          return;
+        }
+        setSheetUrl(url);
+        const base = window.location.origin && window.location.origin !== 'null' && !window.location.href.startsWith('about:')
+          ? window.location.origin + window.location.pathname
+          : 'https://여기에-업로드한-웹주소-입력';
+        copyTextFallback(`${base}?sheet=${encodeURIComponent(url)}`);
+      });
+      const saveAuthBtn = document.getElementById('saveAuthUsersBtn');
+      if (saveAuthBtn) {
+        saveAuthBtn.addEventListener('click', () => {
+          const users = getAuthUsers().map(u => ({ ...u }));
+          let valid = true;
+          users.forEach(u => {
+            const nameEl = document.querySelector(`.auth-edit-name[data-auth-name="${u.id}"]`);
+            const pinEl = document.querySelector(`.auth-edit-pin[data-auth-pin="${u.id}"]`);
+            const newName = nameEl ? nameEl.value.trim() : '';
+            const newPin = pinEl ? pinEl.value.trim() : '';
+            if (!newName || newPin.length < 4) valid = false;
+            u.name = newName || u.name;
+            u.pin = newPin || u.pin;
+          });
+          if (!valid) {
+            showToast('이름을 입력하고 PIN은 4자리 이상으로 설정해주세요.');
+            return;
+          }
+          state.authUsers = users;
+          state.staffList = users.map(u => u.name);
+          if (currentAuthUser) {
+            const updatedMe = users.find(u => u.id === currentAuthUser.id);
+            if (updatedMe) {
+              currentAuthUser = updatedMe;
+              state.currentStaff = updatedMe.name;
+              saveAuthSession(updatedMe, !!localStorage.getItem(AUTH_SESSION_KEY));
+            }
+          }
+          saveState();
+          renderAll();
+          showToast('4명 접근 권한 정보가 저장되었습니다.');
+        });
+      }
+
+      document.getElementById('copyReportBtn').addEventListener('click', () => {
+        copyTextFallback(document.getElementById('reportPreview').value);
+      });
+      document.getElementById('exportJsonBtn').addEventListener('click', () => {
+        copyTextFallback(JSON.stringify(state));
+      });
+      document.getElementById('toggleImportBtn').addEventListener('click', () => {
+        document.getElementById('importBox').classList.toggle('hidden');
+      });
+      document.getElementById('applyImportBtn').addEventListener('click', () => {
+        try {
+          const parsed = JSON.parse(document.getElementById('importJsonInput').value.trim());
+          if (!parsed || !Array.isArray(parsed.vehicles)) throw new Error('invalid');
+          state = parsed;
+          saveState();
+          renderAll();
+          showToast('공유받은 차량 데이터를 성공적으로 불러왔습니다!');
+        } catch (e) {
+          showToast('올바른 JSON 데이터 형식이 아닙니다.');
+        }
+      });
+    }
+
+    let boardSelDate = TODAY_STR;
+    function renderBoard() {
+      if (!Array.isArray(state.boardNotices)) state.boardNotices = [];
+      if (!Array.isArray(state.boardChat)) state.boardChat = [];
       const now = new Date(); const y = now.getFullYear(), mo = now.getMonth();
       const first = new Date(y, mo, 1), last = new Date(y, mo + 1, 0);
       const colors = ['#ef4444','#f97316','#eab308','#22c55e','#06b6d4','#3b82f6','#8b5cf6','#ec4899','#14b8a6','#f43f5e','#84cc16','#0ea5e9','#a855f7','#d946ef'];
