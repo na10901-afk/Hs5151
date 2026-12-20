@@ -2447,11 +2447,11 @@ function doPost(e) {
       for (let d=1; d<=last.getDate(); d++) {
         const ds = `${y}-${String(mo+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
         const has = state.boardNotices.some(n=>n.date===ds);
-        const bars = spans.filter(sp=>ds>=sp.start&&ds<=sp.end).map(sp=>`<span class="block h-1.5 rounded my-0.5" style="background:${carColor[sp.v.id]}"></span>`).join('');
+        const bars = spans.filter(sp=>ds===sp.end).map(sp=>`<span class="block rounded px-0.5 py-0.5 my-0.5 text-[10px] leading-tight text-white font-bold" style="background:${carColor[sp.v.id]}">${escapeHtml(sp.v.name)}<br>${escapeHtml(sp.v.plate||'')}</span>`).join('');
         cells += `<button onclick="boardSelDate='${ds}';document.getElementById('boardNoticeDate').value='${ds}';renderBoard()" class="min-h-[64px] py-1.5 rounded-lg text-base cursor-pointer align-top ${ds===boardSelDate?'bg-blue-600 text-white font-bold':ds===TODAY_STR?'bg-blue-50 font-bold':'bg-slate-50'}">${d}${has?'<span class="block text-[9px] leading-none">●</span>':''}${bars}</button>`;
       }
       cells += '</div>';
-      const legend = spans.length ? '<div class="mt-3 space-y-2 text-sm">' + spans.map(sp=>`<div style="color:${carColor[sp.v.id]}"><div class="font-bold">${escapeHtml(sp.v.name)}</div><div>${escapeHtml(sp.v.plate||'')} ${sp.start} ~ ${sp.end}</div></div>`).join('') + '</div>' : '';
+      const legend = spans.length ? '<div class="mt-3 space-y-1 text-sm">' + spans.map(sp=>`<div class="flex items-center gap-2"><span class="w-4 h-4 rounded" style="background:${carColor[sp.v.id]}"></span><span class="font-bold">${escapeHtml(sp.v.name)} ${escapeHtml(sp.v.plate||'')}</span><span class="text-slate-500">${sp.end} ${sp.label}</span></div>`).join('') + '</div>' : '';
       document.getElementById('boardCalendar').innerHTML = `<div class="font-bold text-lg text-slate-900 mb-2">${y}년 ${mo+1}월</div>` + cells + legend;
       const nd = document.getElementById('boardNoticeDate'); if (!nd.value) nd.value = boardSelDate;
       const list = state.boardNotices.filter(n=>n.date===boardSelDate);
