@@ -349,6 +349,8 @@
 
     function getAuthUsers() {
       if (state && Array.isArray(state.authUsers) && state.authUsers.length === 4) {
+        const oldNames = ['김실장','박정비','이기사'];
+        state.authUsers.forEach((u,i)=>{ if (oldNames.includes(u.name)) u.name = DEFAULT_AUTH_USERS[i].name; });
         return state.authUsers;
       }
       return DEFAULT_AUTH_USERS.map(u => ({ ...u }));
