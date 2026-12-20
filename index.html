@@ -183,20 +183,26 @@
       <div id="zonesBoard" class="grid grid-cols-1 lg:grid-cols-3 gap-3.5"></div>
     </section>
 
-    <!-- View 3: Consumables Management -->
-    <section id="view-consumables" class="hidden space-y-3.5">
-      <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
-        <div>
-          <h2 class="text-sm sm:text-base font-bold text-slate-900">차량별 소모품 관리 현황</h2>
-          <p class="text-xs text-slate-500">교체 예정일이 지났거나 14일 이내인 항목이 자동 강조됩니다.</p>
+    <!-- View: 흥성판 -->
+    <section id="view-board" class="hidden space-y-3.5">
+      <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+        <h2 class="text-sm sm:text-base font-bold text-slate-900">📢 회사 일정 및 공지사항</h2>
+        <div id="boardCalendar" class="mt-3"></div>
+        <div class="flex gap-2 mt-3">
+          <input id="boardNoticeDate" type="date" class="text-sm bg-slate-50 border border-slate-200 rounded-xl px-2 py-2.5" />
+          <input id="boardNoticeText" type="text" placeholder="일정·공지 내용" class="flex-1 text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5" />
+          <button onclick="addBoardNotice()" class="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold cursor-pointer">등록</button>
         </div>
-        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-semibold border border-rose-200">만료/교체필요</span>
-          <span class="px-2 py-1 rounded-lg bg-amber-50 text-amber-700 font-semibold border border-amber-200">14일 이내 임박</span>
-          <span class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">정상</span>
+        <div id="boardNoticeList" class="mt-3 space-y-2"></div>
+      </div>
+      <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+        <h2 class="text-sm sm:text-base font-bold text-slate-900">💬 직원 채팅</h2>
+        <div id="boardChatList" class="mt-3 space-y-2 max-h-[50vh] overflow-y-auto"></div>
+        <div class="flex gap-2 mt-3">
+          <input id="boardChatText" type="text" placeholder="글을 쓰세요" class="flex-1 text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5" onkeydown="if(event.key==='Enter')sendBoardChat()" />
+          <button onclick="sendBoardChat()" class="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold cursor-pointer">보내기</button>
         </div>
       </div>
-      <div id="consumablesContainer" class="space-y-2.5"></div>
     </section>
 
     <!-- View 4: Timeline -->
@@ -243,17 +249,17 @@
         <span class="text-[11px] font-semibold mt-0.5">구역판</span>
       </button>
 
-      <button data-tab="consumables" class="nav-tab relative flex flex-col items-center justify-center py-1 rounded-xl transition cursor-pointer text-slate-500 hover:text-slate-800">
-        <div class="relative">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-          <span id="navAlertBadge" class="hidden absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
-        </div>
-        <span class="text-[11px] font-semibold mt-0.5">소모품</span>
-      </button>
-
       <button data-tab="timeline" class="nav-tab flex flex-col items-center justify-center py-1 rounded-xl transition cursor-pointer text-slate-500 hover:text-slate-800">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
         <span class="text-[11px] font-semibold mt-0.5">타임라인</span>
+      </button>
+
+      <button data-tab="board" class="nav-tab relative flex flex-col items-center justify-center py-1 rounded-xl transition cursor-pointer text-slate-500 hover:text-slate-800">
+        <div class="relative">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          
+        </div>
+        <span class="text-[11px] font-semibold mt-0.5">흥성판</span>
       </button>
 
       <button data-tab="share" class="nav-tab flex flex-col items-center justify-center py-1 rounded-xl transition cursor-pointer text-slate-500 hover:text-slate-800">
@@ -2433,6 +2439,43 @@ function doPost(e) {
       });
     }
 
+    let boardSelDate = TODAY_STR;
+    function renderBoard() {
+      if (!Array.isArray(state.boardNotices)) state.boardNotices = [];
+      if (!Array.isArray(state.boardChat)) state.boardChat = [];
+      const now = new Date(); const y = now.getFullYear(), mo = now.getMonth();
+      const first = new Date(y, mo, 1), last = new Date(y, mo + 1, 0);
+      let cells = '<div class="grid grid-cols-7 gap-1 text-center text-xs font-bold text-slate-500">' + ['일','월','화','수','목','금','토'].map(d=>`<div>${d}</div>`).join('') + '</div><div class="grid grid-cols-7 gap-1 mt-1">';
+      for (let i=0;i<first.getDay();i++) cells += '<div></div>';
+      for (let d=1; d<=last.getDate(); d++) {
+        const ds = `${y}-${String(mo+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const has = state.boardNotices.some(n=>n.date===ds);
+        cells += `<button onclick="boardSelDate='${ds}';renderBoard()" class="py-2 rounded-lg text-sm cursor-pointer ${ds===boardSelDate?'bg-blue-600 text-white font-bold':ds===TODAY_STR?'bg-blue-50 font-bold':'bg-slate-50'}">${d}${has?'<span class="block text-[9px] leading-none">●</span>':''}</button>`;
+      }
+      cells += '</div>';
+      document.getElementById('boardCalendar').innerHTML = `<div class="font-bold text-slate-900 mb-2">${y}년 ${mo+1}월</div>` + cells;
+      const nd = document.getElementById('boardNoticeDate'); if (!nd.value) nd.value = boardSelDate;
+      const list = state.boardNotices.filter(n=>n.date===boardSelDate);
+      document.getElementById('boardNoticeList').innerHTML = `<div class="text-xs font-bold text-slate-500">${boardSelDate} 일정·공지</div>` + (list.length ? list.map(n=>`<div class="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 text-sm"><span class="flex-1">${escapeHtml(n.text)} <span class="text-xs text-slate-500">(${escapeHtml(n.staff||'')})</span></span><button onclick="deleteBoardNotice('${n.id}')" class="text-rose-600 text-xs font-bold cursor-pointer">삭제</button></div>`).join('') : '<p class="text-sm text-slate-400">등록된 일정·공지가 없어요.</p>');
+      const chat = state.boardChat.slice(-100);
+      document.getElementById('boardChatList').innerHTML = chat.length ? chat.map(m=>`<div class="${m.staff===state.currentStaff?'text-right':''}"><span class="inline-block max-w-[85%] text-left rounded-2xl px-3 py-2 text-sm ${m.staff===state.currentStaff?'bg-blue-600 text-white':'bg-slate-100 text-slate-900'}"><b>${escapeHtml(m.staff||'')}</b> ${escapeHtml(m.text)}<span class="block text-[10px] opacity-70">${formatDateTimeShort(m.time)}</span></span></div>`).join('') : '<p class="text-sm text-slate-400">아직 글이 없어요.</p>';
+      const cl = document.getElementById('boardChatList'); cl.scrollTop = cl.scrollHeight;
+    }
+    function addBoardNotice() {
+      const date = document.getElementById('boardNoticeDate').value || boardSelDate;
+      const text = document.getElementById('boardNoticeText').value.trim(); if (!text) return;
+      if (!Array.isArray(state.boardNotices)) state.boardNotices = [];
+      state.boardNotices.push({ id:'bn-'+Date.now(), date, text, staff: state.currentStaff, time: getNowLocalInput() });
+      boardSelDate = date; document.getElementById('boardNoticeText').value='';
+      saveState(); renderBoard(); showToast('일정·공지를 등록했어요.');
+    }
+    function deleteBoardNotice(id) { state.boardNotices = (state.boardNotices||[]).filter(n=>n.id!==id); saveState(); renderBoard(); }
+    function sendBoardChat() {
+      const el = document.getElementById('boardChatText'); const text = el.value.trim(); if (!text) return;
+      if (!Array.isArray(state.boardChat)) state.boardChat = [];
+      state.boardChat.push({ id:'bc-'+Date.now(), staff: state.currentStaff, text, time: getNowLocalInput() });
+      el.value=''; saveState(); renderBoard();
+    }
     function switchTab(tab) {
       activeTab = tab;
       document.querySelectorAll('.nav-tab').forEach(btn => {
@@ -2440,7 +2483,7 @@ function doPost(e) {
         btn.classList.toggle('text-blue-600', isCurrent);
         btn.classList.toggle('text-slate-500', !isCurrent);
       });
-      ['cards', 'zones', 'consumables', 'timeline', 'share'].forEach(v => {
+      ['cards', 'zones', 'timeline', 'board', 'share'].forEach(v => {
         document.getElementById('view-' + v).classList.toggle('hidden', v !== tab);
       });
       const kpiStrip = document.getElementById('kpiStrip');
@@ -2471,7 +2514,7 @@ function doPost(e) {
       renderFilterPills();
       if (activeTab === 'cards') renderCards();
       if (activeTab === 'zones') renderZones();
-      if (activeTab === 'consumables') renderConsumables();
+      if (activeTab === 'board') renderBoard();
       if (activeTab === 'timeline') renderTimeline();
       if (activeTab === 'share') renderShareView();
     }
