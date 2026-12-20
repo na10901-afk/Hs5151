@@ -2450,7 +2450,7 @@ function doPost(e) {
       for (let d=1; d<=last.getDate(); d++) {
         const ds = `${y}-${String(mo+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
         const has = state.boardNotices.some(n=>n.date===ds);
-        cells += `<button onclick="boardSelDate='${ds}';renderBoard()" class="py-2 rounded-lg text-sm cursor-pointer ${ds===boardSelDate?'bg-blue-600 text-white font-bold':ds===TODAY_STR?'bg-blue-50 font-bold':'bg-slate-50'}">${d}${has?'<span class="block text-[9px] leading-none">●</span>':''}</button>`;
+        cells += `<button onclick="boardSelDate='${ds}';document.getElementById('boardNoticeDate').value='${ds}';renderBoard()" class="py-2 rounded-lg text-sm cursor-pointer ${ds===boardSelDate?'bg-blue-600 text-white font-bold':ds===TODAY_STR?'bg-blue-50 font-bold':'bg-slate-50'}">${d}${has?'<span class="block text-[9px] leading-none">●</span>':''}</button>`;
       }
       cells += '</div>';
       document.getElementById('boardCalendar').innerHTML = `<div class="font-bold text-slate-900 mb-2">${y}년 ${mo+1}월</div>` + cells;
