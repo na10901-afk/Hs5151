@@ -2446,9 +2446,9 @@ function doPost(e) {
       for (let i=0;i<first.getDay();i++) cells += '<div></div>';
       for (let d=1; d<=last.getDate(); d++) {
         const ds = `${y}-${String(mo+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-        const has = state.boardNotices.some(n=>n.date===ds);
+        const has = state.boardNotices.some(n=>n.date===ds); const hasReserve = (state.vehicles||[]).some(v=>(v.reserved||v.preReserve)&&v.reserveDate===ds);
         const bars = spans.filter(sp=>ds===sp.end).map(sp=>`<span class="block rounded bg-amber-100 border border-amber-300 px-0.5 py-0.5 my-0.5 text-[11px] leading-tight text-slate-900 font-extrabold">${escapeHtml(sp.v.name)}<br>${escapeHtml(sp.v.plate||'')}</span>`).join('');
-        cells += `<button onclick="boardSelDate='${ds}';document.getElementById('boardNoticeDate').value='${ds}';renderBoard()" class="min-h-[64px] py-1.5 rounded-lg text-base cursor-pointer align-top ${ds===boardSelDate?'bg-blue-600 text-white font-bold':ds===TODAY_STR?'bg-blue-50 font-bold':'bg-slate-50'}">${d}${has?'<span class="block text-[9px] leading-none">●</span>':''}${bars}</button>`;
+        cells += `<button onclick="boardSelDate='${ds}';document.getElementById('boardNoticeDate').value='${ds}';renderBoard()" class="min-h-[64px] py-1.5 rounded-lg text-base cursor-pointer align-top ${ds===boardSelDate?'bg-blue-600 text-white font-bold':ds===TODAY_STR?'bg-blue-50 font-bold':'bg-slate-50'}">${d}${has?'<span class="block text-[9px] leading-none">●</span>':''}${hasReserve?'<span class="block text-[10px] leading-none text-red-600">●</span>':''}${bars}</button>`;
       }
       cells += '</div>';
       const daySpans = spans.filter(sp=>sp.end===boardSelDate);
