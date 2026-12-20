@@ -1598,7 +1598,12 @@
         btn.addEventListener('click', () => {
           const live = state.vehicles.find(v => v.id === carId);
           if (!live) return;
-          const now = getNowLocalInput();
+          let now = getNowLocalInput();
+          if (live.status === 'lent_out') {
+            const d = new Date(); d.setMinutes(d.getMinutes() + 30);
+            const pad = n => String(n).padStart(2, '0');
+            now = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+          }
           const del = new Date();
           del.setDate(del.getDate() + 14);
           const deleteAt = del.toISOString().slice(0, 10);
