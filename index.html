@@ -188,10 +188,12 @@
       <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
         <h2 class="text-sm sm:text-base font-bold text-slate-900">📢 회사 일정 및 공지사항</h2>
         <div id="boardCalendar" class="mt-3"></div>
-        <div class="flex gap-2 mt-3">
-          <input id="boardNoticeDate" type="date" class="text-sm bg-slate-50 border border-slate-200 rounded-xl px-2 py-2.5" />
-          <input id="boardNoticeText" type="text" placeholder="일정·공지 내용" class="flex-1 text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5" />
-          <button onclick="addBoardNotice()" class="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold cursor-pointer">등록</button>
+        <div class="mt-3 space-y-2">
+          <input id="boardNoticeDate" type="date" class="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5" />
+          <div class="flex gap-2">
+            <input id="boardNoticeText" type="text" placeholder="일정·공지 내용" class="flex-1 text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5" />
+            <button onclick="addBoardNotice()" class="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold cursor-pointer">등록</button>
+          </div>
         </div>
         <div id="boardNoticeList" class="mt-3 space-y-2"></div>
       </div>
