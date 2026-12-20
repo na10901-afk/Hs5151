@@ -2458,7 +2458,7 @@ function doPost(e) {
       const list = state.boardNotices.filter(n=>n.date===boardSelDate);
       document.getElementById('boardNoticeList').innerHTML = `<div class="text-xs font-bold text-slate-500">${boardSelDate} 일정·공지</div>` + (list.length ? list.map(n=>`<div class="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 text-sm"><span class="flex-1">${escapeHtml(n.text)} <span class="text-xs text-slate-500">(${escapeHtml(n.staff||'')})</span></span><button onclick="deleteBoardNotice('${n.id}')" class="text-rose-600 text-xs font-bold cursor-pointer">삭제</button></div>`).join('') : '<p class="text-sm text-slate-400">등록된 일정·공지가 없어요.</p>');
       const chat = state.boardChat.slice(-100);
-      document.getElementById('boardChatList').innerHTML = chat.length ? chat.map(m=>`<div class="${m.staff===state.currentStaff?'text-right':''}"><span class="inline-block max-w-[85%] text-left rounded-2xl px-3 py-2 text-sm ${m.staff===state.currentStaff?'bg-blue-600 text-white':'bg-slate-100 text-slate-900'}"><b>${escapeHtml(m.staff||'')}</b> ${escapeHtml(m.text)}<span class="block text-[10px] opacity-70">${formatDateTimeShort(m.time)}</span></span></div>`).join('') : '<p class="text-sm text-slate-400">아직 글이 없어요.</p>';
+      document.getElementById('boardChatList').innerHTML = chat.length ? chat.map(m=>`<div class="${m.staff===state.currentStaff?'text-right':''}"><span class="inline-block max-w-[85%] text-left rounded-2xl px-3 py-2 text-sm ${m.staff===state.currentStaff?'bg-blue-600 text-white':'bg-slate-100 text-slate-900'}"><b>${escapeHtml(m.staff||'')}</b> ${escapeHtml(m.text)}<span class="block text-[10px] opacity-70">${formatDateTimeShort(m.time)} <button onclick="deleteBoardChat('${m.id}')" class="underline cursor-pointer">삭제</button></span></span></div>`).join('') : '<p class="text-sm text-slate-400">아직 글이 없어요.</p>';
       const cl = document.getElementById('boardChatList'); cl.scrollTop = cl.scrollHeight;
     }
     function addBoardNotice() {
@@ -2470,6 +2470,7 @@ function doPost(e) {
       saveState(); renderBoard(); showToast('일정·공지를 등록했어요.');
     }
     function deleteBoardNotice(id) { state.boardNotices = (state.boardNotices||[]).filter(n=>n.id!==id); saveState(); renderBoard(); }
+    function deleteBoardChat(id) { state.boardChat = (state.boardChat||[]).filter(m=>m.id!==id); saveState(); renderBoard(); }
     function sendBoardChat() {
       const el = document.getElementById('boardChatText'); const text = el.value.trim(); if (!text) return;
       if (!Array.isArray(state.boardChat)) state.boardChat = [];
