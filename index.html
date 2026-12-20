@@ -339,11 +339,12 @@
 
     const AUTH_SESSION_KEY = 'daechacar_auth_session_v1';
     const DEFAULT_AUTH_USERS = [
-      { id: 'u1', name: '강실장', pin: '5126' },
-      { id: 'u2', name: '사장님', pin: '9858' },
-      { id: 'u3', name: '손사모님', pin: '4703' },
-      { id: 'u4', name: '최반장', pin: '5151' }
+      { id: 'u1', name: '강실장', pinHash: '46c3ffc0e11763bfb0b67b0d236f28efb2e2dda6d4bb8a391815ab6085a99fe2' },
+      { id: 'u2', name: '사장님', pinHash: '70ae25d35ee25f76875d2327000f59a7344eb116596922e091d5935b5eadeba7' },
+      { id: 'u3', name: '손사모님', pinHash: 'f23695b93899008ae9888241259edf388f5d982bf94c204714624ef4a5e89900' },
+      { id: 'u4', name: '최반장', pinHash: '971ffbe199048f2e9bcff24688b216091ded064048c28e21c2b93331685e5959' }
     ];
+    async function hashPin(pin) { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('daechacar-' + pin)); return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join(''); }
     let selectedAuthUserId = 'u1';
     let currentAuthUser = null;
 
@@ -361,7 +362,7 @@
         state.authUsers = DEFAULT_AUTH_USERS.map((u, idx) => ({
           id: u.id,
           name: u.name,
-          pin: u.pin
+          pinHash: u.pinHash
         }));
       }
       state.staffList = state.authUsers.map(u => u.name);
@@ -378,7 +379,7 @@
     }
 
     function saveAuthSession(user, remember) {
-      const payload = JSON.stringify({ id: user.id, name: user.name, pin: user.pin });
+      const payload = JSON.stringify({ id: user.id, name: user.name, pinHash: user.pinHash });
       try {
         sessionStorage.setItem(AUTH_SESSION_KEY, payload);
         if (remember) {
@@ -430,7 +431,7 @@
       const saved = getSavedAuthSession();
       const users = getAuthUsers();
       if (saved) {
-        const matched = users.find(u => u.id === saved.id && u.pin === saved.pin);
+        const matched = users.find(u => u.id === saved.id && (u.pinHash === saved.pinHash || u.pin === saved.pin));
         if (matched) {
           currentAuthUser = matched;
           state.currentStaff = matched.name;
@@ -3271,13 +3272,14 @@ function doPost(e) {
 
     const authLoginForm = document.getElementById('authLoginForm');
     if (authLoginForm) {
-      authLoginForm.addEventListener('submit', (e) => {
+      authLoginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const users = getAuthUsers();
         const target = users.find(u => u.id === selectedAuthUserId);
         const pin = (document.getElementById('authPinInput').value || '').trim();
         const err = document.getElementById('authErrorMsg');
-        if (!target || target.pin !== pin) {
+        const pinOk = target && ((target.pinHash && target.pinHash === await hashPin(pin)) || target.pin === pin);
+        if (!pinOk) {
           if (err) {
             err.textContent = 'PIN 번호가 일치하지 않습니다.';
             err.classList.remove('hidden');
@@ -3285,6 +3287,7 @@ function doPost(e) {
           return;
         }
         if (err) err.classList.add('hidden');
+        if (target.pin) { target.pinHash = await hashPin(target.pin); delete target.pin; }
         currentAuthUser = target;
         state.currentStaff = target.name;
         const remember = !!document.getElementById('authRememberCheck').checked;
