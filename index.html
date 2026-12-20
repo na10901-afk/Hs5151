@@ -358,7 +358,7 @@
       if (!state.authUsers || !Array.isArray(state.authUsers) || state.authUsers.length !== 4) {
         state.authUsers = DEFAULT_AUTH_USERS.map((u, idx) => ({
           id: u.id,
-          name: (Array.isArray(state.staffList) && state.staffList[idx]) ? state.staffList[idx] : u.name,
+          name: u.name,
           pin: u.pin
         }));
       }
@@ -613,8 +613,8 @@
 
     function getDefaultState() {
       return {
-        staffList: ['김실장', '박정비', '이기사', '최반장'],
-        currentStaff: '김실장',
+        staffList: ['강실장', '사장님', '손사모님', '최반장'],
+        currentStaff: '강실장',
         vehicles: [
           {
             id: 'car-1',
