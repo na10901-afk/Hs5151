@@ -1394,6 +1394,12 @@
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
     }
+    function copyLocationText(el) {
+      const t = el.dataset.copy || el.textContent.trim();
+      if (!t) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(()=>showToast('위치를 복사했어요.')).catch(()=>{});
+      else { const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); try{document.execCommand('copy'); showToast('위치를 복사했어요.');}catch(e){} ta.remove(); }
+    }
     function linkifyPhone(str) {
       return escapeHtml(str).replace(/(01[016789][- ]?\d{3,4}[- ]?\d{4})/g, m => `<a href="tel:${m.replace(/[^0-9]/g,'')}" onclick="event.stopPropagation()" class="underline font-extrabold">${m}</a>`);
     }
@@ -1718,7 +1724,7 @@
               <div class="text-blue-800 flex items-start justify-between gap-2">
                 <span class="flex items-start gap-1 min-w-0">
                   <span class="shrink-0">📍</span>
-                  <span class="font-medium">${escapeHtml(car.locationNote || '장소 미입력')}</span>
+                  <span class="font-medium underline decoration-dotted underline-offset-2 cursor-pointer" data-copy="${escapeHtml(car.locationNote || '')}" onclick="event.stopPropagation();copyLocationText(this)">${escapeHtml(car.locationNote || '장소 미입력')}</span>
                 </span>
               </div>
               <div class="text-blue-800 flex items-center justify-between pt-0.5 text-sm font-bold">
@@ -1731,7 +1737,7 @@
           statusDetailHtml = `
             <div class="bg-amber-50/90 border border-amber-100 rounded-xl p-3 space-y-1.5 text-sm">
               <div class="text-amber-900 font-bold flex items-start justify-between gap-2">
-                <span class="flex items-start gap-1 min-w-0"><span class="shrink-0">🅿️</span><span>주차 위치: ${escapeHtml(car.locationNote || '외부 위치 미입력')}</span></span>
+                <span class="flex items-start gap-1 min-w-0"><span class="shrink-0">🅿️</span><span>주차 위치: <span class="underline decoration-dotted underline-offset-2 cursor-pointer" data-copy="${escapeHtml(car.locationNote || '')}" onclick="event.stopPropagation();copyLocationText(this)">${escapeHtml(car.locationNote || '외부 위치 미입력')}</span></span></span>
                 <button type="button" onclick="viewParkingPhotos('${car.id}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500 text-white text-xs font-bold cursor-pointer">📷 주차사진${car.parkingPhotos?.length ? ' ' + car.parkingPhotos.length : ''}</button>
               </div>
               <div class="text-amber-800 flex items-center justify-between text-sm font-bold">
