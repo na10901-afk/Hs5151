@@ -1243,6 +1243,16 @@
         if (!rt) return true;
         return lastByKey.get(item.vehicleId + '|' + rt) === item;
       });
+      // 어떤 기록이든 같은 차량에서 같은 종류가 연속으로 두 번 나오면 마지막 기록만 남긴다.
+      // 소모품·정보(service) 기록은 내용(note)이 같을 때만 같은 기록으로 본다.
+      const sorted = [...state.timeline].sort((a,b)=>(a.timestamp||'').localeCompare(b.timestamp||''));
+      const drop = new Set(); const prevByVehicle = {};
+      sorted.forEach(item => {
+        const prev = prevByVehicle[item.vehicleId];
+        if (prev && prev.type === item.type && (item.type !== 'service' || (prev.note||'') === (item.note||''))) drop.add(prev);
+        prevByVehicle[item.vehicleId] = item;
+      });
+      if (drop.size) state.timeline = state.timeline.filter(item => !drop.has(item));
     }
 
     function saveState() {
