@@ -1848,28 +1848,80 @@
       saveState(); renderZones(); showToast('회사 일정을 등록했어요.');
     }
     function deleteCompanyEvent(id){ state.companyEvents=(state.companyEvents||[]).filter(e=>e.id!==id); saveState(); renderZones(); }
+
+    function addRepairCar(){
+      const carText=document.getElementById('repairCarText').value.trim();
+      if(!carText){showToast('수리차 차번호·차종을 적어주세요.');return;}
+      const category=document.getElementById('repairCategory').value;
+      const insurer=document.getElementById('repairInsurer').value.trim();
+      const inDate=document.getElementById('repairInDate').value;
+      const dueDate=document.getElementById('repairDueDate').value;
+      const phone=document.getElementById('repairPhone').value.trim();
+      const vehicleId=document.getElementById('repairVehicle').value;
+      const linkType=document.getElementById('repairLinkType').value;
+      if(!Array.isArray(state.repairCars)) state.repairCars=[];
+      const rec={id:'rc-'+Date.now(),carText,category,insurer,inDate,dueDate,phone,vehicleId,linkType};
+      state.repairCars.push(rec);
+      const v=(state.vehicles||[]).find(x=>x.id===vehicleId);
+      if(v&&linkType==='lent_out'){v.status='lent_out';v.customerName=carText;v.customerPhone=phone;v.expectedReturn=dueDate;if(inDate)v.sinceTime=inDate+'T09:00';v.repairCategory=category;v.repairInsurer=insurer;v.updatedBy=state.currentStaff;
+        state.timeline.unshift({id:'tl-'+Date.now(),vehicleId:v.id,type:'lent_out',timestamp:v.sinceTime||getNowLocalInput(),location:v.locationNote||'',customer:carText+(phone?' ('+phone+')':''),staff:state.currentStaff,note:dueDate?'반납예정 '+formatDateOnly(dueDate):''});}
+      if(v&&linkType==='parked_outside'){v.status='parked_outside';v.customerCar=carText;v.repairDue=dueDate;if(inDate)v.sinceTime=inDate+'T09:00';v.repairCategory=category;v.repairInsurer=insurer;v.updatedBy=state.currentStaff;}
+      saveState();renderAll();showToast('수리차를 등록했어요.');
+    }
+    function setRepairCategory(recId,vehicleId,category){
+      const rec=(state.repairCars||[]).find(r=>r.id===recId); if(rec)rec.category=category;
+      const v=(state.vehicles||[]).find(x=>x.id===vehicleId); if(v)v.repairCategory=category;
+      saveState();renderZones();
+    }
+    function setRepairDue(recId,vehicleId,due){
+      const rec=(state.repairCars||[]).find(r=>r.id===recId); if(rec)rec.dueDate=due;
+      const v=(state.vehicles||[]).find(x=>x.id===vehicleId);
+      if(v){if(v.status==='lent_out')v.expectedReturn=due; if(v.status==='parked_outside')v.repairDue=due;}
+      saveState();renderZones();
+    }
+    function deleteRepairCar(recId){state.repairCars=(state.repairCars||[]).filter(r=>r.id!==recId);saveState();renderZones();}
     function renderZones() {
       if(!Array.isArray(state.companyEvents)) state.companyEvents=[];
       const events=[...state.companyEvents].sort((a,b)=>(b.important-a.important)||String(a.date||'9999').localeCompare(String(b.date||'9999')));
-      const rank=p=>p==='높음'?0:p==='낮음'?2:1;
-      const repairs=(state.vehicles||[]).filter(v=>(v.status==='lent_out'&&v.customerName)||(v.status==='parked_outside'&&(v.customerCar||v.repairDue)))
-        .map(v=>({v,due:v.status==='lent_out'?v.expectedReturn:v.repairDue}))
-        .sort((a,b)=>rank(a.v.repairPriority)-rank(b.v.repairPriority)||String(a.due||'9999-99-99').localeCompare(String(b.due||'9999-99-99')));
+      const catRank=c=>c==='중요보험사'?0:c==='기타보험사'?2:1;
+      const recs=Array.isArray(state.repairCars)?state.repairCars:[];
+      const linkedIds=new Set(recs.map(r=>r.vehicleId).filter(Boolean));
+      const fromRecs=recs.map(r=>{const v=(state.vehicles||[]).find(x=>x.id===r.vehicleId);return {rec:r,v,carText:r.carText,category:r.category||'일반수리',insurer:r.insurer||'',due:r.dueDate,inDate:r.inDate,phone:r.phone};});
+      const fromVehicles=(state.vehicles||[]).filter(v=>!linkedIds.has(v.id)&&((v.status==='lent_out'&&v.customerName)||(v.status==='parked_outside'&&(v.customerCar||v.repairDue))))
+        .map(v=>({rec:null,v,carText:v.status==='lent_out'?v.customerName:(v.customerCar||'수리차'),category:v.repairCategory||'일반수리',insurer:v.repairInsurer||'',due:v.status==='lent_out'?v.expectedReturn:v.repairDue,inDate:(v.sinceTime||'').slice(0,10),phone:v.customerPhone||''}));
+      const repairs=[...fromRecs,...fromVehicles].sort((a,b)=>catRank(a.category)-catRank(b.category)||String(a.due||'9999-99-99').localeCompare(String(b.due||'9999-99-99')));
       const priCls=p=>p==='높음'?'bg-red-600 text-white':p==='낮음'?'bg-slate-200 text-slate-600':'bg-amber-400 text-slate-900';
       const eventHtml=`<div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs space-y-2">
         <div class="font-extrabold text-slate-900">⭐ 회사 중요 일정</div>
         ${events.length?events.map(e=>`<div class="flex items-center gap-2 rounded-xl px-3 py-2.5 ${e.important?'bg-red-50 border border-red-300':'bg-slate-50 border border-slate-200'}"><span class="font-extrabold ${e.important?'text-red-700':'text-slate-700'}">${e.date?formatDateOnly(e.date):'날짜미정'}</span><span class="flex-1 font-bold text-slate-900">${e.important?'⭐ ':''}${escapeHtml(e.text)}</span><button onclick="deleteCompanyEvent('${e.id}')" class="text-slate-400 font-bold cursor-pointer">✕</button></div>`).join(''):'<p class="text-sm text-slate-400">등록된 회사 일정이 없어요.</p>'}
         <div class="flex flex-wrap gap-2 pt-1"><input id="companyEventDate" type="date" value="${TODAY_STR}" class="text-sm border border-slate-300 rounded-xl px-2 py-2" /><input id="companyEventText" type="text" placeholder="회사 일정 내용" class="flex-1 min-w-[160px] text-sm border border-slate-300 rounded-xl px-3 py-2" /><label class="flex items-center gap-1 text-sm font-bold text-red-600"><input id="companyEventImportant" type="checkbox" class="w-4 h-4 accent-red-600" />중요</label><button onclick="addCompanyEvent()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-bold cursor-pointer">추가</button></div>
       </div>`;
+      const catCls=c=>c==='중요보험사'?'bg-red-600 text-white':c==='기타보험사'?'bg-slate-500 text-white':'bg-blue-600 text-white';
+      const vehicleOptions='<option value="">차량 선택 안함</option>'+(state.vehicles||[]).map(v=>`<option value="${v.id}">${escapeHtml(v.name)} ${escapeHtml(v.plate||'')} (${v.status==='in_shop'?'공장내 대기':v.status==='lent_out'?'고객대차중':'외부주차'})</option>`).join('');
+      const formHtml=`<div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs space-y-2">
+        <div class="font-extrabold text-slate-900">➕ 수리차 등록</div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="repairCarText" type="text" placeholder="수리차 차번호·차종" class="col-span-2 text-sm border border-slate-300 rounded-xl px-3 py-2" />
+          <select id="repairCategory" class="text-sm border border-slate-300 rounded-xl px-2 py-2"><option>중요보험사</option><option>일반수리</option><option>기타보험사</option></select>
+          <input id="repairInsurer" type="text" placeholder="보험사 이름" class="text-sm border border-slate-300 rounded-xl px-3 py-2" />
+          <label class="text-xs font-bold text-slate-600">입고일<input id="repairInDate" type="date" value="${TODAY_STR}" class="w-full text-sm border border-slate-300 rounded-xl px-2 py-2 mt-1" /></label>
+          <label class="text-xs font-bold text-slate-600">완료예정<input id="repairDueDate" type="date" class="w-full text-sm border border-slate-300 rounded-xl px-2 py-2 mt-1" /></label>
+          <input id="repairPhone" type="tel" placeholder="전화번호" class="text-sm border border-slate-300 rounded-xl px-3 py-2" />
+          <select id="repairLinkType" class="text-sm border border-slate-300 rounded-xl px-2 py-2"><option value="lent_out">대차출고와 공유</option><option value="parked_outside">외부주차와 공유</option><option value="none">연결 안함</option></select>
+          <select id="repairVehicle" class="col-span-2 text-sm border border-slate-300 rounded-xl px-2 py-2">${vehicleOptions}</select>
+        </div>
+        <button onclick="addRepairCar()" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-extrabold cursor-pointer">수리차 등록</button>
+      </div>`;
       const repairHtml=`<div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs space-y-2">
-        <div class="font-extrabold text-slate-900">🔧 수리차 일정 <span class="text-xs font-medium text-slate-500">(중요도 높은 순 · 완료예정 가까운 순)</span></div>
-        ${repairs.length?repairs.map(({v,due})=>{const overdue=due&&due<TODAY_STR;const pri=v.repairPriority||'보통';return `<div class="rounded-xl border ${overdue?'border-red-400 bg-red-50':'border-slate-200 bg-slate-50'} px-3 py-2.5 space-y-1">
-          <div class="flex items-center gap-2"><span class="flex-1 font-extrabold text-slate-900">${escapeHtml(v.status==='lent_out'?v.customerName:(v.customerCar||'수리차'))}</span><button onclick="cycleRepairPriority('${v.id}')" class="px-2.5 py-1 rounded-full text-xs font-extrabold cursor-pointer ${priCls(pri)}">중요도 ${pri}</button></div>
-          <div class="text-sm text-slate-700">입고: ${v.sinceTime?formatDateTimeShort(v.sinceTime):'-'} · <span class="${overdue?'text-red-700 font-extrabold':''}">완료예정: ${due?formatDateOnly(due):'미정'}${overdue?' (지남)':''}</span></div>
-          <div class="text-sm text-slate-600">${v.status==='lent_out'?`대차: ${escapeHtml(v.name)} ${escapeHtml(v.plate||'')}${v.locationNote?' · '+escapeHtml(v.locationNote):''}`:`외부주차: ${escapeHtml(v.name)} ${escapeHtml(v.plate||'')}${v.locationNote?' · '+escapeHtml(v.locationNote):''}`}</div>
+        <div class="font-extrabold text-slate-900">🔧 수리차 일정 <span class="text-xs font-medium text-slate-500">(중요보험사 → 일반수리 → 기타보험사)</span></div>
+        ${repairs.length?repairs.map(item=>{const v=item.v;const overdue=item.due&&item.due<TODAY_STR;return `<div class="rounded-xl border ${overdue?'border-red-400 bg-red-50':'border-slate-200 bg-slate-50'} px-3 py-2.5 space-y-1">
+          <div class="flex items-center gap-2"><span class="flex-1 font-extrabold text-slate-900">${escapeHtml(item.carText)}</span><span class="px-2 py-1 rounded-full text-xs font-extrabold ${catCls(item.category)}">${item.category}</span>${item.rec?`<button onclick="deleteRepairCar('${item.rec.id}')" class="text-slate-400 font-bold cursor-pointer">✕</button>`:''}</div>
+          <div class="text-sm text-slate-700">${item.insurer?'보험사: '+escapeHtml(item.insurer)+' · ':''}입고: ${item.inDate?formatDateOnly(item.inDate):'-'} · <span class="${overdue?'text-red-700 font-extrabold':''}">완료예정: ${item.due?formatDateOnly(item.due):'미정'}${overdue?' (지남)':''}</span></div>
+          <div class="text-sm text-slate-600">${v?(v.status==='lent_out'?`대차: ${escapeHtml(v.name)} ${escapeHtml(v.plate||'')}${v.locationNote?' · '+escapeHtml(v.locationNote):''}`:v.status==='parked_outside'?`외부주차: ${escapeHtml(v.name)} ${escapeHtml(v.plate||'')}${v.locationNote?' · '+escapeHtml(v.locationNote):''}`:`공장내 대기: ${escapeHtml(v.name)} ${escapeHtml(v.plate||'')}`):'연결 차량 없음'}${item.phone?' · '+linkifyPhone(item.phone):''}</div>
+          <div class="flex gap-2 pt-1"><select onchange="setRepairCategory('${item.rec?item.rec.id:''}','${v?v.id:''}',this.value)" class="text-sm border border-slate-300 rounded-xl px-2 py-1.5 bg-white">${['중요보험사','일반수리','기타보험사'].map(c=>`<option ${c===item.category?'selected':''}>${c}</option>`).join('')}</select><input type="date" value="${item.due||''}" onchange="setRepairDue('${item.rec?item.rec.id:''}','${v?v.id:''}',this.value)" class="text-sm border border-slate-300 rounded-xl px-2 py-1.5 bg-white" /></div>
         </div>`}).join(''):'<p class="text-sm text-slate-400">수리 중인 차가 없어요.</p>'}
       </div>`;
-      document.getElementById('zonesBoard').innerHTML=eventHtml+repairHtml;
+      document.getElementById('zonesBoard').innerHTML=eventHtml+formHtml+repairHtml;
     }
 
     function renderConsumables() {
