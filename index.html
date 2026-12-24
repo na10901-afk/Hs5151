@@ -2817,6 +2817,9 @@ function doPost(e) {
         });
       }
 
+      const sinceEl = document.getElementById('stSinceTime');
+      const retEl = document.getElementById('stReturnedAt');
+      if (sinceEl && retEl) sinceEl.addEventListener('change', () => { if (sinceEl.value && retEl.value && sinceEl.value < retEl.value) retEl.value = sinceEl.value; });
       document.getElementById('statusForm').addEventListener('submit', (e) => {
         e.preventDefault();
         car = state.vehicles.find(v => v.id === car.id) || car;
@@ -2825,6 +2828,7 @@ function doPost(e) {
         const memo = document.getElementById('stMemo').value.trim();
         const returnedAtEl = document.getElementById('stReturnedAt');
         if (returnedAtEl && returnedAtEl.value) {
+          if (sinceTime && sinceTime < returnedAtEl.value) returnedAtEl.value = sinceTime;
           car.returnedAt = returnedAtEl.value;
           const latestInShop = state.timeline.filter(x => x.vehicleId === car.id && x.type === 'in_shop').sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))[0];
           if (latestInShop) latestInShop.timestamp = returnedAtEl.value;
