@@ -1881,6 +1881,9 @@
     }
     function deleteRepairCar(recId){state.repairCars=(state.repairCars||[]).filter(r=>r.id!==recId);saveState();renderZones();}
     function renderZones() {
+      let migrated=false;
+      (state.vehicles||[]).forEach(v=>{if(v.customPhoto&&(v.repairPhotos||[]).includes(v.customPhoto)){if(!v.repairMainPhoto)v.repairMainPhoto=v.customPhoto;v.customPhoto='';migrated=true;}});
+      if(migrated)saveState();
       if(!Array.isArray(state.companyEvents)) state.companyEvents=[];
       const events=[...state.companyEvents].sort((a,b)=>(b.important-a.important)||String(a.date||'9999').localeCompare(String(b.date||'9999')));
       const catRank=c=>c==='중요보험사'?0:c==='기타보험사'?2:1;
@@ -1925,7 +1928,7 @@
           <div class="p-3.5 border-b ${g.cls} flex items-center justify-between"><div><h3 class="text-sm font-extrabold">${g.title}</h3><p class="text-[11px] opacity-80">${g.desc}</p></div><span class="flex items-center gap-1.5"><span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-white/90">${cars.length+recsFor.length}대</span><button onclick="openRepairAdd('${g.status}')" class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-slate-900 text-white cursor-pointer">+ 차량추가</button></span></div>
           <div class="p-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
           ${cars.length||recsFor.length?cars.map(c=>`<div class="p-3 rounded-xl border border-slate-200 bg-slate-50/50 flex items-center gap-3">
-            <div class="shrink-0 space-y-1"><img src="${getCarPhoto(c)}" alt="${escapeHtml(c.name)}" onclick="viewRepairPhotos('${c.id}')" class="w-16 h-14 rounded-lg object-cover border border-slate-200 cursor-pointer" /><button onclick="openRepairEdit('${c.id}')" class="w-16 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-extrabold cursor-pointer">수정</button></div>
+            <div class="shrink-0 space-y-1"><img src="${c.repairMainPhoto||(c.repairPhotos||[])[0]||getCarPhoto(c)}" alt="${escapeHtml(c.name)}" onclick="viewRepairPhotos('${c.id}')" class="w-16 h-14 rounded-lg object-cover border border-slate-200 cursor-pointer" /><button onclick="openRepairEdit('${c.id}')" class="w-16 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-extrabold cursor-pointer">수정</button></div>
             <div class="min-w-0 flex-1 space-y-1">
               <div class="flex items-center justify-between gap-1.5"><span class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(c.customerName||c.customerCar||(c.name+' '+(c.plate||'')))}</span><span class="shrink-0 text-[11px] font-extrabold text-red-600">${escapeHtml((c.repairInsurer||'')+(c.repairInsuranceType||''))}</span></div>
               <p class="text-xs text-slate-500 truncate">대차: ${escapeHtml(c.name)} ${escapeHtml(c.plate||'')}</p>
@@ -2165,7 +2168,7 @@
 
     function setMainRepairPhoto(carId,idx){
       const car=state.vehicles.find(v=>v.id===carId); if(!car||!(car.repairPhotos||[])[idx])return;
-      car.customPhoto=car.repairPhotos[idx];saveState();renderAll();viewRepairPhotos(carId);showToast('메인사진으로 정했어요.');
+      car.repairMainPhoto=car.repairPhotos[idx];saveState();renderAll();viewRepairPhotos(carId);showToast('메인사진으로 정했어요.');
     }
     function setMainRecPhoto(recId,idx){
       const r=(state.repairCars||[]).find(x=>x.id===recId); if(!r||!(r.repairPhotos||[])[idx])return;
@@ -2195,7 +2198,7 @@
       const photos=car.repairPhotos||[];
       openModal(`<div class="p-5 space-y-4">
         <div class="flex items-start justify-between gap-3"><h3 class="text-base font-black text-slate-900">${escapeHtml(car.name)} ${escapeHtml(car.plate||'')} 수리차 사진·견적서</h3><button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 cursor-pointer">✕</button></div>
-        ${photos.length?`<div class="grid grid-cols-2 gap-2">${photos.map((src,i)=>`<div class="relative"><img src="${src}" onclick="openFullPhoto(this)" class="w-full h-36 object-cover rounded-xl cursor-pointer" /><button type="button" onclick="deleteRepairPhoto('${car.id}',${i})" class="absolute top-1 right-1 w-7 h-7 rounded-full bg-red-600 text-white text-xs font-bold cursor-pointer">✕</button><button type="button" onclick="setMainRepairPhoto('${car.id}',${i})" class="absolute bottom-1 left-1 px-2 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer ${car.customPhoto===src?'bg-emerald-600 text-white':'bg-white/90 text-slate-800'}">${car.customPhoto===src?'메인사진':'메인으로 정하기'}</button></div>`).join('')}</div>`:'<p class="text-sm text-slate-500">아직 사진이 없어요.</p>'}
+        ${photos.length?`<div class="grid grid-cols-2 gap-2">${photos.map((src,i)=>`<div class="relative"><img src="${src}" onclick="openFullPhoto(this)" class="w-full h-36 object-cover rounded-xl cursor-pointer" /><button type="button" onclick="deleteRepairPhoto('${car.id}',${i})" class="absolute top-1 right-1 w-7 h-7 rounded-full bg-red-600 text-white text-xs font-bold cursor-pointer">✕</button><button type="button" onclick="setMainRepairPhoto('${car.id}',${i})" class="absolute bottom-1 left-1 px-2 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer ${car.repairMainPhoto===src?'bg-emerald-600 text-white':'bg-white/90 text-slate-800'}">${car.repairMainPhoto===src?'메인사진':'메인으로 정하기'}</button></div>`).join('')}</div>`:'<p class="text-sm text-slate-500">아직 사진이 없어요.</p>'}
         <label class="block text-center px-3 py-3 rounded-xl bg-blue-600 text-white text-sm font-bold cursor-pointer">사진·견적서 추가<input type="file" accept="image/*" multiple class="hidden" onchange="addRepairPhotos('${car.id}',this)" /></label>
       </div>`);
     }
@@ -2206,7 +2209,7 @@
         if(car.repairPhotos.length>=10||totalPhotoCount()>=65){showToast('사진은 최대 65장까지예요.');break;}
         try{car.repairPhotos.push(await compressImageFile(file,1000,0.72));added++;}catch(e){}
       }
-      if(car.repairPhotos.length)car.customPhoto=car.repairPhotos[0];
+      if(car.repairPhotos.length&&!car.repairMainPhoto)car.repairMainPhoto=car.repairPhotos[0];
       saveState();renderAll();showToast('사진 '+added+'장을 추가했어요.');viewRepairPhotos(carId);
     }
     function deleteRepairPhoto(carId,idx){
