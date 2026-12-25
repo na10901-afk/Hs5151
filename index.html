@@ -1922,7 +1922,7 @@
         {status:'big_accident',title:'🟣 대파사고',desc:'대파사고 차량',cls:'bg-purple-50 border-purple-200 text-purple-900'}
       ];
       const repairHtml=groups.map(g=>{
-        const cars=(state.vehicles||[]).filter(v=>g.status==='big_accident'?v.repairCategory==='대파사고':(v.status===g.status&&v.repairCategory!=='대파사고'));
+        const cars=(state.vehicles||[]).filter(v=>!v.repairDone&&(g.status==='big_accident'?v.repairCategory==='대파사고':(v.status===g.status&&v.repairCategory!=='대파사고')));
         const recsFor=(state.repairCars||[]).filter(r=>r.linkType===g.status&&!cars.some(v=>v.id===r.vehicleId));
         return `<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
           <div class="p-3.5 border-b ${g.cls} flex items-center justify-between"><div><h3 class="text-sm font-extrabold">${g.title}</h3></div><span class="flex items-center gap-1.5"><span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-white/90">${cars.length+recsFor.length}대</span><button onclick="openRepairAdd('${g.status}')" class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-slate-900 text-white cursor-pointer">+ 차량추가</button></span></div>
@@ -2109,7 +2109,7 @@
         if(!Array.isArray(state.repairHistory))state.repairHistory=[];
         const inD=(car.sinceTime||'').slice(0,10);const days=inD?Math.max(1,Math.round((new Date(TODAY_STR)-new Date(inD))/86400000)+1):0;
         state.repairHistory.unshift({id:'rh-'+Date.now(),carText:car.customerName||car.customerCar||(car.name+' '+(car.plate||'')),daecha:car.name+' '+(car.plate||''),insurer:(car.repairInsurer||'')+(car.repairInsuranceType||''),inDate:inD,outDate:TODAY_STR,days});
-        car.repairPhotos=[];car.repairMainPhoto='';car.repairStatus='';car.customerName='';car.customerCar='';
+        car.repairPhotos=[];car.repairMainPhoto='';car.repairStatus='';car.repairDone=true;car.customerName='';car.customerCar='';
         saveState();renderAll();showToast('출고 처리했고 사진·견적서를 지웠어요.');return;
       }
       car.repairStatus=status;saveState();renderZones();showToast('수리 상태를 '+status+'으로 바꿨어요.');
