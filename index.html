@@ -1928,11 +1928,11 @@
             <div class="min-w-0 flex-1 space-y-1">
               <div class="flex items-center justify-between gap-1.5"><span class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(c.name)}</span><span class="shrink-0 text-[11px] font-bold bg-white border border-slate-200 px-1.5 py-0.5 rounded">${escapeHtml(c.plate||'')}</span></div>
               <p class="text-xs text-slate-600 truncate">${escapeHtml(c.customerName||c.customerCar||c.locationNote||'-')}</p>
-              <div class="flex items-center justify-between text-[11px] text-slate-500"><span>${c.expectedReturn?'완료예정 '+formatDateOnly(c.expectedReturn):c.repairDue?'완료예정 '+formatDateOnly(c.repairDue):c.sinceTime?formatDateTimeShort(c.sinceTime):''}</span><button onclick="openCarDetailModal('${c.id}')" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-bold cursor-pointer">수정</button></div>
+              <div class="flex items-center justify-between text-[11px] text-slate-500"><span>${c.expectedReturn?'완료예정 '+formatDateOnly(c.expectedReturn):c.repairDue?'완료예정 '+formatDateOnly(c.repairDue):c.sinceTime?formatDateTimeShort(c.sinceTime):''}</span>${g.status==='in_shop'?`<button onclick="viewRepairPhotos('${c.id}')" class="px-2 py-0.5 rounded-md bg-red-600 text-white font-bold cursor-pointer">사진·견적서 ${(c.repairPhotos||[]).length}장</button>`:''}<button onclick="openCarDetailModal('${c.id}')" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-bold cursor-pointer">수정</button></div>
             </div></div>`).join('')+recsFor.map(r=>`<div class="p-3 rounded-xl border border-slate-200 bg-slate-50/50"><div class="text-sm font-extrabold text-slate-900">${escapeHtml(r.carText)}</div><div class="text-xs text-slate-600">${r.insurer?escapeHtml(r.insurer)+' · ':''}${r.dueDate?'완료예정 '+formatDateOnly(r.dueDate):''}</div></div>`).join(''):'<p class="text-xs text-slate-400 text-center py-6">해당 차량이 없습니다.</p>'}
           </div></div>`;
       }).join('');
-      document.getElementById('zonesBoard').innerHTML=eventHtml+formHtml+repairHtml;
+      document.getElementById('zonesBoard').innerHTML=repairHtml;
     }
 
     function renderConsumables() {
@@ -2056,6 +2056,29 @@
       }, { passive: true });
     }
 
+
+    function viewRepairPhotos(carId){
+      const car=state.vehicles.find(v=>v.id===carId); if(!car)return;
+      const photos=car.repairPhotos||[];
+      openModal(`<div class="p-5 space-y-4">
+        <div class="flex items-start justify-between gap-3"><h3 class="text-base font-black text-slate-900">${escapeHtml(car.name)} ${escapeHtml(car.plate||'')} 수리차 사진·견적서</h3><button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 cursor-pointer">✕</button></div>
+        ${photos.length?`<div class="grid grid-cols-2 gap-2">${photos.map((src,i)=>`<div class="relative"><img src="${src}" onclick="openFullPhoto(this)" class="w-full h-36 object-cover rounded-xl cursor-pointer" /><button type="button" onclick="deleteRepairPhoto('${car.id}',${i})" class="absolute top-1 right-1 w-7 h-7 rounded-full bg-red-600 text-white text-xs font-bold cursor-pointer">✕</button></div>`).join('')}</div>`:'<p class="text-sm text-slate-500">아직 사진이 없어요.</p>'}
+        <label class="block text-center px-3 py-3 rounded-xl bg-blue-600 text-white text-sm font-bold cursor-pointer">사진·견적서 추가<input type="file" accept="image/*" multiple class="hidden" onchange="addRepairPhotos('${car.id}',this)" /></label>
+      </div>`);
+    }
+    async function addRepairPhotos(carId,input){
+      const car=state.vehicles.find(v=>v.id===carId); if(!car)return;
+      car.repairPhotos=car.repairPhotos||[]; let added=0;
+      for(const file of Array.from(input.files||[])){
+        if(car.repairPhotos.length>=10||totalPhotoCount()>=65){showToast('사진은 최대 65장까지예요.');break;}
+        try{car.repairPhotos.push(await compressImageFile(file,1000,0.72));added++;}catch(e){}
+      }
+      saveState();renderAll();showToast('사진 '+added+'장을 추가했어요.');viewRepairPhotos(carId);
+    }
+    function deleteRepairPhoto(carId,idx){
+      const car=state.vehicles.find(v=>v.id===carId); if(!car)return;
+      (car.repairPhotos||[]).splice(idx,1);saveState();renderAll();viewRepairPhotos(carId);
+    }
     function viewParkingPhotos(carId) {
       const car = state.vehicles.find(v => v.id === carId);
       if (!car) return;
@@ -2072,7 +2095,7 @@
     }
     function totalPhotoCount() {
       let n = 0;
-      state.vehicles.forEach(v => { if (v.customPhoto) n++; n += (v.customerPhotos || []).length + (v.parkingPhotos || []).length + (v.previousAccidentPhotos || []).length; });
+      state.vehicles.forEach(v => { if (v.customPhoto) n++; n += (v.customerPhotos || []).length + (v.parkingPhotos || []).length + (v.previousAccidentPhotos || []).length + (v.repairPhotos || []).length; });
       return n;
     }
     async function addParkingPhotos(carId, input) {
