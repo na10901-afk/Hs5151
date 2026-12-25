@@ -2094,7 +2094,7 @@
     }
     function setRecRepairStatus(recId,status){
       const r=(state.repairCars||[]).find(x=>x.id===recId); if(!r)return;
-      if(status==='출고'){if(!confirm(r.carText+' 출고 처리할까요? 올린 사진이 다 지워져요.'))return;state.repairCars=state.repairCars.filter(x=>x.id!==recId);saveState();renderZones();showToast('출고 처리했어요.');return;}
+      if(status==='출고'){if(!confirm(r.carText+' 출고 처리할까요? 올린 사진이 다 지워져요.'))return;if(!Array.isArray(state.repairHistory))state.repairHistory=[];const days=r.inDate?Math.max(1,Math.round((new Date(TODAY_STR)-new Date(r.inDate))/86400000)+1):0;state.repairHistory.unshift({id:'rh-'+Date.now(),carText:r.carText,daecha:'',insurer:(r.insurer||'')+(r.insuranceType||''),inDate:r.inDate||'',outDate:TODAY_STR,days});state.repairCars=state.repairCars.filter(x=>x.id!==recId);saveState();renderZones();showToast('출고 처리했어요.');return;}
       r.repairStatus=status;saveState();renderZones();
     }
     function toggleBigAccident(carId){
@@ -2106,7 +2106,10 @@
       const car=state.vehicles.find(v=>v.id===carId); if(!car)return;
       if(status==='출고'){
         if(!confirm(car.name+' '+ (car.plate||'')+' 출고 처리할까요? 올린 사진·견적서가 다 지워져요.'))return;
-        car.repairPhotos=[];car.repairStatus='';car.customerName='';car.customerCar='';
+        if(!Array.isArray(state.repairHistory))state.repairHistory=[];
+        const inD=(car.sinceTime||'').slice(0,10);const days=inD?Math.max(1,Math.round((new Date(TODAY_STR)-new Date(inD))/86400000)+1):0;
+        state.repairHistory.unshift({id:'rh-'+Date.now(),carText:car.customerName||car.customerCar||(car.name+' '+(car.plate||'')),daecha:car.name+' '+(car.plate||''),insurer:(car.repairInsurer||'')+(car.repairInsuranceType||''),inDate:inD,outDate:TODAY_STR,days});
+        car.repairPhotos=[];car.repairMainPhoto='';car.repairStatus='';car.customerName='';car.customerCar='';
         saveState();renderAll();showToast('출고 처리했고 사진·견적서를 지웠어요.');return;
       }
       car.repairStatus=status;saveState();renderZones();showToast('수리 상태를 '+status+'으로 바꿨어요.');
@@ -2476,194 +2479,28 @@ function doPost(e) {
 }`;
 
     function renderShareView() {
-      const reportText = generateKakaoReport();
-      const savedUrl = getSheetUrl();
-      const container = document.getElementById('shareViewContainer');
-      container.innerHTML = `
-        <!-- App Identity Card -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3.5 shadow-xs">
-          <div class="flex items-center gap-3.5 min-w-0 flex-1">
-            <img src="${APP_ICON_DATA_URI}" alt="앱 아이콘" class="w-14 h-14 rounded-2xl shadow-sm border border-slate-200 shrink-0" />
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2 flex-wrap">
-                <h2 class="text-sm sm:text-base font-extrabold text-slate-900">정비공장 대차 차량 통합 관리 앱</h2>
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isStandaloneMode() ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'}">${isStandaloneMode() ? '앱 모드 실행 중' : '설치 가능'}</span>
-              </div>
-              <p class="text-xs text-slate-500 mt-0.5">브라우저 메뉴에서 <strong>"홈 화면에 추가"</strong>를 누르면 스마트폰 앱처럼 아이콘과 함께 설치됩니다.</p>
-            </div>
-          </div>
-          <button type="button" id="shareInstallBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-500 cursor-pointer shrink-0">${isStandaloneMode() ? '앱 모드 실행 중' : (deferredInstallPrompt ? '원클릭 앱 설치' : '앱 설치 방법 보기')}</button>
-        </div>
-
-        <!-- 1. Google Sheets Sync -->
-        <div class="bg-white rounded-2xl border border-emerald-200 p-4 space-y-3 shadow-xs">
-          <div class="flex items-center justify-between">
-            <label class="text-sm font-bold text-emerald-950">1. 구글 시트 실시간 연동 (Apps Script)</label>
-            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${savedUrl ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">${savedUrl ? '연결됨' : '미연결'}</span>
-          </div>
-          <input id="sheetUrlInput" type="url" value="${escapeHtml(savedUrl)}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" id="saveAndPullSheetBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer">연결 및 불러오기</button>
-            <button type="button" id="pushSheetBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100 cursor-pointer">현재 데이터 시트에 저장</button>
-            ${savedUrl ? `<button type="button" id="disconnectSheetBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer ml-auto">연결 해제</button>` : ''}
-          </div>
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-            <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
-              <input id="autoPollToggle" type="checkbox" ${isAutoPollEnabled() ? 'checked' : ''} class="rounded text-emerald-600" />
-              15초마다 자동 실시간 새로고침
-            </label>
-            <button type="button" id="copyInviteLinkBtn" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer">직원 초대 링크 복사</button>
-          </div>
-          <div>
-            <button type="button" id="toggleScriptBtn" class="text-[11px] font-semibold text-emerald-700 underline cursor-pointer">Apps Script 코드 보기 / 복사</button>
-            <div id="scriptCodeBox" class="hidden mt-2 space-y-1.5">
-              <pre class="text-[11px] bg-slate-900 text-slate-100 p-3 rounded-xl overflow-x-auto font-mono">${escapeHtml(APPS_SCRIPT_SNIPPET)}</pre>
-              <button type="button" id="copyScriptBtn" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-white hover:bg-slate-700 cursor-pointer">Apps Script 코드 복사</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 2. KakaoTalk Report -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-xs">
-          <div class="flex items-center justify-between">
-            <label class="text-sm font-bold text-slate-900">2. 카톡/문자 단톡방 현황 공유</label>
-            <button type="button" id="copyReportBtn" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-900 hover:bg-amber-500 cursor-pointer">현황 텍스트 복사</button>
-          </div>
-          <textarea id="reportPreview" rows="6" readonly class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-700 font-mono">${escapeHtml(reportText)}</textarea>
-          
-        </div>
-
-        <!-- 3. JSON Backup & Reset -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-xs">
-          <label class="text-sm font-bold text-slate-900 block">3. 데이터 백업 · 복원</label>
-          <div class="flex flex-wrap gap-2">
-            <button type="button" id="exportJsonBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 cursor-pointer">JSON 백업 복사</button>
-            <button type="button" id="toggleImportBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">JSON 붙여넣기</button>
-          </div>
-          <div id="importBox" class="hidden space-y-2 pt-1">
-            <textarea id="importJsonInput" rows="3" placeholder="다른 직원이 보낸 JSON 데이터를 여기에 붙여넣으세요..." class="w-full text-xs border border-slate-300 rounded-xl p-2.5"></textarea>
-            <button type="button" id="applyImportBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer">데이터 적용하기</button>
-          </div>
-        </div>
-
+      const hist=Array.isArray(state.repairHistory)?state.repairHistory:[];
+      const byMonth={};
+      hist.forEach(h=>{const m=(h.outDate||'').slice(0,7)||'날짜미정';(byMonth[m]=byMonth[m]||[]).push(h);});
+      const months=Object.keys(byMonth).sort().reverse();
+      const histHtml=months.length?months.map(m=>{
+        const label=m==='날짜미정'?m:(m.slice(0,4)+'년 '+Number(m.slice(5,7))+'월');
+        return `<div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2 shadow-xs">
+          <div class="font-extrabold text-slate-900">${label} <span class="text-xs font-medium text-slate-500">${byMonth[m].length}대</span></div>
+          ${byMonth[m].map(h=>`<div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+            <div class="flex items-center justify-between gap-2"><span class="font-extrabold text-slate-900">${escapeHtml(h.carText||'')}</span><span class="text-[11px] font-extrabold text-red-600">${escapeHtml(h.insurer||'')}</span></div>
+            <div class="text-sm text-slate-600">입고 ${h.inDate?formatDateOnly(h.inDate):'-'} → 출고 ${h.outDate?formatDateOnly(h.outDate):'-'} · <b class="text-emerald-700">수리기간 ${h.days||'-'}일</b>${h.daecha?' · 대차: '+escapeHtml(h.daecha):''}</div>
+          </div>`).join('')}
+        </div>`;
+      }).join(''):'<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs text-sm text-slate-500">아직 출고된 수리차가 없어요. 수리현황에서 출고를 누르면 여기로 와요.</div>';
+      document.getElementById('shareViewContainer').innerHTML=histHtml+`
         <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-xs">
           <label class="text-sm font-bold text-slate-900 block">4. 변경 전으로 돌아가기 (실수)</label>
           <p class="text-xs text-slate-500">마지막 변경 직전 상태로 되돌려요.</p>
           <button type="button" onclick="undoLastChange()" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 cursor-pointer">변경 전으로 돌아가기</button>
-        </div>
-      `;
-
-      const shareInstallBtn = document.getElementById('shareInstallBtn');
-      if (shareInstallBtn) {
-        shareInstallBtn.addEventListener('click', handleAppInstallClick);
-      }
-
-      document.getElementById('saveAndPullSheetBtn').addEventListener('click', async () => {
-        const url = document.getElementById('sheetUrlInput').value.trim();
-        if (!url.startsWith('https://')) {
-          showToast('https:// 로 시작하는 Apps Script 웹 앱 URL을 입력해주세요.');
-          return;
-        }
-        setSheetUrl(url);
-        await syncFromSheet(false, true);
-      });
-      document.getElementById('pushSheetBtn').addEventListener('click', async () => {
-        const url = document.getElementById('sheetUrlInput').value.trim();
-        if (!url.startsWith('https://')) {
-          showToast('https:// 로 시작하는 Apps Script 웹 앱 URL을 입력해주세요.');
-          return;
-        }
-        setSheetUrl(url);
-        await syncToSheet(false);
-      });
-      const discBtn = document.getElementById('disconnectSheetBtn');
-      if (discBtn) {
-        discBtn.addEventListener('click', () => {
-          setSheetUrl('');
-          renderShareView();
-          showToast('구글 시트 연결이 해제되었습니다.');
-        });
-      }
-      document.getElementById('toggleScriptBtn').addEventListener('click', () => {
-        document.getElementById('scriptCodeBox').classList.toggle('hidden');
-      });
-      document.getElementById('copyScriptBtn').addEventListener('click', () => {
-        copyTextFallback(APPS_SCRIPT_SNIPPET);
-      });
-      document.getElementById('autoPollToggle').addEventListener('change', (e) => {
-        setAutoPollEnabled(e.target.checked);
-        showToast(e.target.checked ? '15초마다 자동 새로고침이 켜졌습니다.' : '자동 새로고침이 꺼졌습니다.');
-      });
-      document.getElementById('copyInviteLinkBtn').addEventListener('click', () => {
-        const url = document.getElementById('sheetUrlInput').value.trim() || getSheetUrl();
-        if (!url.startsWith('https://')) {
-          showToast('먼저 구글 시트 웹 앱 URL을 입력해주세요.');
-          return;
-        }
-        setSheetUrl(url);
-        const base = window.location.origin && window.location.origin !== 'null' && !window.location.href.startsWith('about:')
-          ? window.location.origin + window.location.pathname
-          : 'https://여기에-업로드한-웹주소-입력';
-        copyTextFallback(`${base}?sheet=${encodeURIComponent(url)}`);
-      });
-      const saveAuthBtn = document.getElementById('saveAuthUsersBtn');
-      if (saveAuthBtn) {
-        saveAuthBtn.addEventListener('click', () => {
-          const users = getAuthUsers().map(u => ({ ...u }));
-          let valid = true;
-          users.forEach(u => {
-            const nameEl = document.querySelector(`.auth-edit-name[data-auth-name="${u.id}"]`);
-            const pinEl = document.querySelector(`.auth-edit-pin[data-auth-pin="${u.id}"]`);
-            const newName = nameEl ? nameEl.value.trim() : '';
-            const newPin = pinEl ? pinEl.value.trim() : '';
-            if (!newName || newPin.length < 4) valid = false;
-            u.name = newName || u.name;
-            u.pin = newPin || u.pin;
-          });
-          if (!valid) {
-            showToast('이름을 입력하고 PIN은 4자리 이상으로 설정해주세요.');
-            return;
-          }
-          state.authUsers = users;
-          state.staffList = users.map(u => u.name);
-          if (currentAuthUser) {
-            const updatedMe = users.find(u => u.id === currentAuthUser.id);
-            if (updatedMe) {
-              currentAuthUser = updatedMe;
-              state.currentStaff = updatedMe.name;
-              saveAuthSession(updatedMe, !!localStorage.getItem(AUTH_SESSION_KEY));
-            }
-          }
-          saveState();
-          renderAll();
-          showToast('4명 접근 권한 정보가 저장되었습니다.');
-        });
-      }
-
-      document.getElementById('copyReportBtn').addEventListener('click', () => {
-        copyTextFallback(document.getElementById('reportPreview').value);
-      });
-      document.getElementById('exportJsonBtn').addEventListener('click', () => {
-        copyTextFallback(JSON.stringify(state));
-      });
-      document.getElementById('toggleImportBtn').addEventListener('click', () => {
-        document.getElementById('importBox').classList.toggle('hidden');
-      });
-      document.getElementById('applyImportBtn').addEventListener('click', () => {
-        try {
-          const parsed = JSON.parse(document.getElementById('importJsonInput').value.trim());
-          if (!parsed || !Array.isArray(parsed.vehicles)) throw new Error('invalid');
-          state = parsed;
-          saveState();
-          renderAll();
-          showToast('공유받은 차량 데이터를 성공적으로 불러왔습니다!');
-        } catch (e) {
-          showToast('올바른 JSON 데이터 형식이 아닙니다.');
-        }
-      });
+        </div>`;
     }
 
-    let boardSelDate = TODAY_STR; let boardMonthOffset = 0;
     function renderBoard() {
       if (!Array.isArray(state.boardNotices)) state.boardNotices = [];
       if (!Array.isArray(state.boardChat)) state.boardChat = [];
