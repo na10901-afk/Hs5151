@@ -1925,14 +1925,13 @@
           <div class="p-3.5 border-b ${g.cls} flex items-center justify-between"><div><h3 class="text-sm font-extrabold">${g.title}</h3><p class="text-[11px] opacity-80">${g.desc}</p></div><span class="flex items-center gap-1.5"><span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-white/90">${cars.length+recsFor.length}대</span><button onclick="addRepairVehicle('${g.status}')" class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-slate-900 text-white cursor-pointer">+ 차량추가</button></span></div>
           <div class="p-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
           ${cars.length||recsFor.length?cars.map(c=>`<div class="p-3 rounded-xl border border-slate-200 bg-slate-50/50 flex items-center gap-3">
-            <img src="${getCarPhoto(c)}" alt="${escapeHtml(c.name)}" class="w-16 h-14 rounded-lg object-cover shrink-0 border border-slate-200" />
+            <div class="shrink-0 space-y-1"><img src="${getCarPhoto(c)}" alt="${escapeHtml(c.name)}" class="w-16 h-14 rounded-lg object-cover border border-slate-200" /><button onclick="openRepairEdit('${c.id}')" class="w-16 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-extrabold cursor-pointer">수정</button></div>
             <div class="min-w-0 flex-1 space-y-1">
-              <div class="flex items-center justify-between gap-1.5"><span class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(c.name)}</span><span class="shrink-0 text-[11px] font-bold bg-white border border-slate-200 px-1.5 py-0.5 rounded">${escapeHtml(c.plate||'')}</span></div>
+              <div class="flex items-center justify-between gap-1.5"><span class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(c.name)} ${escapeHtml(c.plate||'')}</span><span class="shrink-0 text-[11px] font-extrabold text-red-600">${escapeHtml((c.repairInsurer||'')+(c.repairInsuranceType||''))}</span></div>
               <p class="text-xs text-slate-600 truncate">${escapeHtml(c.customerName||c.customerCar||'-')}</p>
               ${repairProgressHtml((c.sinceTime||'').slice(0,10),c.expectedReturn||c.repairDue||'')}
               <div class="flex gap-1"><input type="date" value="${(c.sinceTime||'').slice(0,10)}" onchange="setVehicleRepairDates('${c.id}',this.value,'')" class="flex-1 min-w-0 text-[11px] border border-slate-300 rounded-lg px-1 py-1 bg-white" /><input type="date" value="${c.expectedReturn||c.repairDue||''}" onchange="setVehicleRepairDates('${c.id}','',this.value)" class="flex-1 min-w-0 text-[11px] border border-slate-300 rounded-lg px-1 py-1 bg-white" /></div>
               ${`<div class="flex gap-1 pt-0.5">${['대기중','수리중','출고'].map(s=>`<button onclick="setRepairStatus('${c.id}','${s}')" class="px-2 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer ${(c.repairStatus||'대기중')===s?'bg-slate-900 text-white':'bg-white border border-slate-300 text-slate-600'}">${s}</button>`).join('')}</div>`}
-              <div class="flex items-center justify-between text-[11px] text-slate-500"><span>${c.expectedReturn?'완료예정 '+formatDateOnly(c.expectedReturn):c.repairDue?'완료예정 '+formatDateOnly(c.repairDue):c.sinceTime?formatDateTimeShort(c.sinceTime):''}</span>${(g.status==='in_shop'||g.status==='big_accident')?`<button onclick="viewRepairPhotos('${c.id}')" class="px-2 py-0.5 rounded-md bg-red-600 text-white font-bold cursor-pointer">사진·견적서 ${(c.repairPhotos||[]).length}장</button>`:''}<button onclick="toggleBigAccident('${c.id}')" class="px-2 py-0.5 rounded-md ${g.status==='big_accident'?'bg-white border border-purple-300 text-purple-700':'bg-purple-600 text-white'} font-bold cursor-pointer">${g.status==='big_accident'?'돌리기':'대파사고'}</button><button onclick="openCarDetailModal('${c.id}')" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-bold cursor-pointer">수정</button></div>
             </div></div>`).join('')+recsFor.map(r=>`<div class="p-3 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1"><div class="flex items-center justify-between"><span class="text-sm font-extrabold text-slate-900">${escapeHtml(r.carText)}</span><button onclick="deleteRepairCar('${r.id}')" class="text-slate-400 font-bold cursor-pointer">✕</button></div>${repairProgressHtml(r.inDate,r.dueDate)}<div class="flex gap-1"><input type="date" value="${r.inDate||''}" onchange="setRecRepairDates('${r.id}',this.value,'')" class="flex-1 min-w-0 text-[11px] border border-slate-300 rounded-lg px-1 py-1 bg-white" /><input type="date" value="${r.dueDate||''}" onchange="setRecRepairDates('${r.id}','',this.value)" class="flex-1 min-w-0 text-[11px] border border-slate-300 rounded-lg px-1 py-1 bg-white" /></div><div class="flex gap-1">${['대기중','수리중','출고'].map(s=>`<button onclick="setRecRepairStatus('${r.id}','${s}')" class="px-2 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer ${(r.repairStatus||'대기중')===s?'bg-slate-900 text-white':'bg-white border border-slate-300 text-slate-600'}">${s}</button>`).join('')}</div></div>`).join(''):'<p class="text-xs text-slate-400 text-center py-6">해당 차량이 없습니다.</p>'}
           </div></div>`;
       }).join('');
@@ -2109,6 +2108,29 @@
       }
       car.repairStatus=status;saveState();renderZones();showToast('수리 상태를 '+status+'으로 바꿨어요.');
     }
+
+    function openRepairEdit(carId){
+      const car=state.vehicles.find(v=>v.id===carId); if(!car)return;
+      const photos=car.repairPhotos||[];
+      openModal(`<div class="p-5 space-y-3">
+        <div class="flex items-start justify-between gap-3"><h3 class="text-base font-black text-slate-900">${escapeHtml(car.name)} ${escapeHtml(car.plate||'')} 수정</h3><button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 cursor-pointer">✕</button></div>
+        <label class="block text-xs font-bold text-slate-600">보험사<input id="repairEditInsurer" type="text" value="${escapeHtml(car.repairInsurer||'')}" placeholder="예: 한화" class="w-full mt-1 text-sm border border-slate-300 rounded-xl px-3 py-2" /></label>
+        <label class="block text-xs font-bold text-slate-600">보험정보<select id="repairEditInsuranceType" class="w-full mt-1 text-sm border border-slate-300 rounded-xl px-2 py-2">${['자차','대물','대인','자차+대물','일반수리'].map(x=>`<option ${car.repairInsuranceType===x?'selected':''}>${x}</option>`).join('')}</select></label>
+        <button type="button" onclick="saveRepairEdit('${car.id}')" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-extrabold cursor-pointer">보험정보 저장</button>
+        <div class="font-extrabold text-slate-900 text-sm">사진·견적서 ${photos.length}장</div>
+        ${photos.length?`<div class="grid grid-cols-2 gap-2">${photos.map((src,i)=>`<div class="relative"><img src="${src}" onclick="openFullPhoto(this)" class="w-full h-32 object-cover rounded-xl cursor-pointer" /><button type="button" onclick="deleteRepairPhotoEdit('${car.id}',${i})" class="absolute top-1 right-1 w-7 h-7 rounded-full bg-red-600 text-white text-xs font-bold cursor-pointer">✕</button></div>`).join('')}</div>`:'<p class="text-sm text-slate-500">아직 사진이 없어요.</p>'}
+        <label class="block text-center px-3 py-3 rounded-xl bg-blue-600 text-white text-sm font-bold cursor-pointer">사진 추가·변경<input type="file" accept="image/*" multiple class="hidden" onchange="addRepairPhotosEdit('${car.id}',this)" /></label>
+        <button type="button" onclick="toggleBigAccident('${car.id}');closeModal()" class="w-full px-4 py-2.5 rounded-xl bg-purple-600 text-white text-sm font-extrabold cursor-pointer">${car.repairCategory==='대파사고'?'대파사고에서 돌리기':'대파사고로 옮기기'}</button>
+      </div>`);
+    }
+    function saveRepairEdit(carId){
+      const car=state.vehicles.find(v=>v.id===carId); if(!car)return;
+      car.repairInsurer=document.getElementById('repairEditInsurer').value.trim();
+      car.repairInsuranceType=document.getElementById('repairEditInsuranceType').value;
+      saveState();renderAll();showToast('보험정보를 저장했어요.');closeModal();
+    }
+    async function addRepairPhotosEdit(carId,input){await addRepairPhotos(carId,input);openRepairEdit(carId);}
+    function deleteRepairPhotoEdit(carId,idx){const car=state.vehicles.find(v=>v.id===carId);if(!car)return;(car.repairPhotos||[]).splice(idx,1);saveState();renderAll();openRepairEdit(carId);}
     function viewRepairPhotos(carId){
       const car=state.vehicles.find(v=>v.id===carId); if(!car)return;
       const photos=car.repairPhotos||[];
