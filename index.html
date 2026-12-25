@@ -2706,7 +2706,7 @@ function doPost(e) {
       const fmtD = d => `${d.getMonth()+1}월 ${d.getDate()}일`;
       document.getElementById('boardNoticeList').innerHTML = `<div class="text-sm font-bold text-slate-700">예약일정 <span class="text-xs font-medium text-slate-500">(예약날짜 가까운 순)</span></div>` + (reserveList.length ? reserveList.map(({v,d})=>`<div class="bg-red-50 border border-red-200 rounded-xl px-3 py-2.5 text-sm space-y-0.5"><div><span class="font-extrabold text-red-700">${d?fmtD(d):'날짜미정'}</span> <span class="font-extrabold text-slate-900">${escapeHtml(v.name)} ${escapeHtml(v.plate||'')}</span> <span class="text-xs text-slate-500">${v.status==='in_shop'?'공장내 대기':v.status==='lent_out'?'고객대차중':'외부주차'}${v.locationNote?' · '+escapeHtml(v.locationNote):''}</span></div>${v.preReserve?`<div class="font-bold text-red-600">${linkifyPhone(v.preReserve)}</div>`:'<div class="font-bold text-red-600">예약상태</div>'}</div>`).join('') : '<p class="text-sm text-slate-400">예약된 차량이 없어요.</p>');
     }
-    function saveBoardEndDate(id) { const car=(state.vehicles||[]).find(v=>v.id===id); if(!car) return; const val=document.getElementById('end-'+id).value; if(!val) return; if(car.status==='lent_out') car.expectedReturn=val; else if(car.status==='parked_outside') car.repairDue=val; car.updatedBy=state.currentStaff; boardSelDate=val; saveState(); renderBoard(); showToast('날짜를 변경했어요.'); }
+    function saveBoardEndDate(id) { const car=(state.vehicles||[]).find(v=>v.id===id); if(!car) return; const val=document.getElementById('end-'+id).value; if(!val) return; car.expectedReturn=val; car.repairDue=val; car.updatedBy=state.currentStaff; boardSelDate=val; saveState(); renderBoard(); showToast('날짜를 변경했어요.'); }
     function saveBoardPreReserve(id) { const car=(state.vehicles||[]).find(v=>v.id===id); if(!car) return; car.preReserve=document.getElementById('pre-'+id).value.trim(); if(car.preReserve && !car.reserveDate) car.reserveDate=TODAY_STR; car.updatedBy=state.currentStaff; saveState(); renderBoard(); showToast('선예약을 저장했어요.'); }
     function addBoardNotice() {
       const date = document.getElementById('boardNoticeDate').value || boardSelDate;
@@ -3049,7 +3049,7 @@ function doPost(e) {
           if (latestInShop) latestInShop.timestamp = returnedAtEl.value;
         }
         const ccEl = document.getElementById('stCustomerCar'); if (ccEl) car.customerCar = ccEl.value.trim();
-        const rdEl = document.getElementById('stRepairDue'); if (rdEl) car.repairDue = rdEl.value;
+        const rdEl = document.getElementById('stRepairDue'); if (rdEl && rdEl.value) { car.repairDue = rdEl.value; car.expectedReturn = rdEl.value; }
         const preReserveEl = document.getElementById('stPreReserve');
         if (preReserveEl) { car.preReserve = preReserveEl.value.trim(); if(car.preReserve && !car.reserveDate) car.reserveDate=TODAY_STR; }
 
@@ -3061,7 +3061,7 @@ function doPost(e) {
           if (targetStatus === 'lent_out') {
             car.customerName = document.getElementById('stCustomerName').value.trim();
             car.customerPhone = document.getElementById('stCustomerPhone').value.trim();
-            car.expectedReturn = document.getElementById('stExpectedReturn').value;
+            car.expectedReturn = document.getElementById('stExpectedReturn').value; car.repairDue = car.expectedReturn;
             car.customerPhotos = stAccidentPhotos.slice(0, 6);
             car.customerPhoto = car.customerPhotos[0] || '';
           }
@@ -3113,7 +3113,7 @@ function doPost(e) {
         if (targetStatus === 'lent_out') {
           car.customerName = document.getElementById('stCustomerName').value.trim();
           car.customerPhone = document.getElementById('stCustomerPhone').value.trim();
-          car.expectedReturn = document.getElementById('stExpectedReturn').value;
+          car.expectedReturn = document.getElementById('stExpectedReturn').value; car.repairDue = car.expectedReturn;
           customerStr = car.customerName + (car.customerPhone ? ` (${car.customerPhone})` : '');
         } else {
           car.customerName = '';
