@@ -175,7 +175,7 @@
     <section id="view-zones" class="hidden space-y-3.5">
       <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 class="text-sm font-bold text-slate-900">🔧 수리일정</h2>
+          <h2 class="text-sm font-bold text-slate-900">🔧 수리현황</h2>
           <p class="text-xs text-slate-500">수리차 일정과 회사 중요 일정을 한눈에 확인합니다.</p>
         </div>
         <span class="text-[11px] font-medium text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">카드를 눌러 상태·정보 수정</span>
@@ -233,7 +233,7 @@
 
       <button data-tab="zones" class="nav-tab flex flex-col items-center justify-center py-1 rounded-xl transition cursor-pointer text-slate-500 hover:text-slate-800">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
-        <span class="text-[11px] font-semibold mt-0.5">수리일정</span>
+        <span class="text-[11px] font-semibold mt-0.5">수리현황</span>
       </button>
 
       <button data-tab="board" class="nav-tab relative flex flex-col items-center justify-center py-1 rounded-xl transition cursor-pointer text-slate-500 hover:text-slate-800">
@@ -1912,15 +1912,26 @@
         </div>
         <button onclick="addRepairCar()" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-extrabold cursor-pointer">수리차 등록</button>
       </div>`;
-      const repairHtml=`<div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs space-y-2">
-        <div class="font-extrabold text-slate-900">🔧 수리차 일정 <span class="text-xs font-medium text-slate-500">(중요보험사 → 일반수리 → 기타보험사)</span></div>
-        ${repairs.length?repairs.map(item=>{const v=item.v;const overdue=item.due&&item.due<TODAY_STR;return `<div class="rounded-xl border ${overdue?'border-red-400 bg-red-50':'border-slate-200 bg-slate-50'} px-3 py-2.5 space-y-1">
-          <div class="flex items-center gap-2"><span class="flex-1 font-extrabold text-slate-900">${escapeHtml(item.carText)}</span><span class="px-2 py-1 rounded-full text-xs font-extrabold ${catCls(item.category)}">${item.category}</span>${item.rec?`<button onclick="deleteRepairCar('${item.rec.id}')" class="text-slate-400 font-bold cursor-pointer">✕</button>`:''}</div>
-          <div class="text-sm text-slate-700">${item.insurer?'보험사: '+escapeHtml(item.insurer)+' · ':''}입고: ${item.inDate?formatDateOnly(item.inDate):'-'} · <span class="${overdue?'text-red-700 font-extrabold':''}">완료예정: ${item.due?formatDateOnly(item.due):'미정'}${overdue?' (지남)':''}</span></div>
-          <div class="text-sm text-slate-600">${v?(v.status==='lent_out'?`대차: ${escapeHtml(v.name)} ${escapeHtml(v.plate||'')}${v.locationNote?' · '+escapeHtml(v.locationNote):''}`:v.status==='parked_outside'?`외부주차: ${escapeHtml(v.name)} ${escapeHtml(v.plate||'')}${v.locationNote?' · '+escapeHtml(v.locationNote):''}`:`공장내 대기: ${escapeHtml(v.name)} ${escapeHtml(v.plate||'')}`):'연결 차량 없음'}${item.phone?' · '+linkifyPhone(item.phone):''}</div>
-          <div class="flex gap-2 pt-1"><select onchange="setRepairCategory('${item.rec?item.rec.id:''}','${v?v.id:''}',this.value)" class="text-sm border border-slate-300 rounded-xl px-2 py-1.5 bg-white">${['중요보험사','일반수리','기타보험사'].map(c=>`<option ${c===item.category?'selected':''}>${c}</option>`).join('')}</select><input type="date" value="${item.due||''}" onchange="setRepairDue('${item.rec?item.rec.id:''}','${v?v.id:''}',this.value)" class="text-sm border border-slate-300 rounded-xl px-2 py-1.5 bg-white" /></div>
-        </div>`}).join(''):'<p class="text-sm text-slate-400">수리 중인 차가 없어요.</p>'}
-      </div>`;
+      const groups=[
+        {status:'in_shop',title:'🔴 중요보험사',desc:'공장입고',cls:'bg-red-50 border-red-200 text-red-900'},
+        {status:'parked_outside',title:'🔵 일반수리',desc:'외부주차',cls:'bg-blue-50 border-blue-200 text-blue-900'},
+        {status:'lent_out',title:'🟠 기타보험사',desc:'대차출고',cls:'bg-amber-50 border-amber-200 text-amber-900'}
+      ];
+      const repairHtml=groups.map(g=>{
+        const cars=(state.vehicles||[]).filter(v=>v.status===g.status);
+        const recsFor=(state.repairCars||[]).filter(r=>r.linkType===g.status&&!cars.some(v=>v.id===r.vehicleId));
+        return `<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <div class="p-3.5 border-b ${g.cls} flex items-center justify-between"><div><h3 class="text-sm font-extrabold">${g.title}</h3><p class="text-[11px] opacity-80">${g.desc}</p></div><span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-white/90">${cars.length+recsFor.length}대</span></div>
+          <div class="p-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+          ${cars.length||recsFor.length?cars.map(c=>`<div class="p-3 rounded-xl border border-slate-200 bg-slate-50/50 flex items-center gap-3">
+            <img src="${getCarPhoto(c)}" alt="${escapeHtml(c.name)}" class="w-16 h-14 rounded-lg object-cover shrink-0 border border-slate-200" />
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center justify-between gap-1.5"><span class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(c.name)}</span><span class="shrink-0 text-[11px] font-bold bg-white border border-slate-200 px-1.5 py-0.5 rounded">${escapeHtml(c.plate||'')}</span></div>
+              <p class="text-xs text-slate-600 truncate">${escapeHtml(c.customerName||c.customerCar||c.locationNote||'-')}</p>
+              <div class="flex items-center justify-between text-[11px] text-slate-500"><span>${c.expectedReturn?'완료예정 '+formatDateOnly(c.expectedReturn):c.repairDue?'완료예정 '+formatDateOnly(c.repairDue):c.sinceTime?formatDateTimeShort(c.sinceTime):''}</span><button onclick="openCarDetailModal('${c.id}')" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-bold cursor-pointer">수정</button></div>
+            </div></div>`).join('')+recsFor.map(r=>`<div class="p-3 rounded-xl border border-slate-200 bg-slate-50/50"><div class="text-sm font-extrabold text-slate-900">${escapeHtml(r.carText)}</div><div class="text-xs text-slate-600">${r.insurer?escapeHtml(r.insurer)+' · ':''}${r.dueDate?'완료예정 '+formatDateOnly(r.dueDate):''}</div></div>`).join(''):'<p class="text-xs text-slate-400 text-center py-6">해당 차량이 없습니다.</p>'}
+          </div></div>`;
+      }).join('');
       document.getElementById('zonesBoard').innerHTML=eventHtml+formHtml+repairHtml;
     }
 
