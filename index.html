@@ -2501,6 +2501,7 @@ function doPost(e) {
         </div>`;
     }
 
+    let boardMonthOffset=0; let boardSelDate=TODAY_STR;
     function renderBoard() {
       if (!Array.isArray(state.boardNotices)) state.boardNotices = [];
       if (!Array.isArray(state.boardChat)) state.boardChat = [];
