@@ -1,4 +1,4 @@
-const CACHE_NAME = 'daechacar-pwa-v237';
+const CACHE_NAME = 'daechacar-pwa-v238';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -35,7 +35,7 @@ self.addEventListener('fetch', (event) => {
   // HTML 탐색 요청: 네트워크 우선, 오프라인 시 캐시 폴백
   if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
     event.respondWith(
-      fetch(req)
+      fetch(req, {cache:'no-store'})
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
