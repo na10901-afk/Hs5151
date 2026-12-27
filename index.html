@@ -1103,15 +1103,44 @@
 
     let sheetSyncReady = false;
     let lastLocalSaveAt = 0;
+    let lastSyncedSnapshot = null;
+    let syncPushing = false;
+    let syncPushQueued = false;
     async function syncToSheet(silent = true) {
       if (!sheetSyncReady) return false;
       const url = getSheetUrl();
       if (!url || !url.startsWith('https://')) return false;
       const txt = document.getElementById('headerSyncText');
       if (txt) txt.textContent = '저장중';
+      if (syncPushing) { syncPushQueued = true; return true; }
+      syncPushing = true;
       try {
         const accessKey = currentAuthUser ? `${currentAuthUser.id}:${({u1:'1111',u2:'2222',u3:'3333',u4:'4444'})[currentAuthUser.id] || currentAuthUser.pin}` : '';
         const postUrl = accessKey ? `${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(accessKey)}` : url;
+        // 다른 기기가 먼저 저장했으면 통째로 덮지 않고 차량별로 합친다
+        try {
+          const gres = await fetch(postUrl);
+          const server = await gres.json().catch(() => null);
+          if (server && Array.isArray(server.vehicles) && lastSyncedSnapshot && server.updatedAt && lastSyncedSnapshot.updatedAt && server.updatedAt > lastSyncedSnapshot.updatedAt) {
+            const snapById = {}; (lastSyncedSnapshot.vehicles||[]).forEach(v=>snapById[v.id]=JSON.stringify(v));
+            const localById = {}; (state.vehicles||[]).forEach(v=>localById[v.id]=v);
+            server.vehicles = server.vehicles.map(sv => {
+              const lv = localById[sv.id];
+              return (lv && JSON.stringify(lv) !== snapById[sv.id]) ? lv : sv;
+            });
+            const tlIds = new Set((server.timeline||[]).map(x=>x.id));
+            (state.timeline||[]).forEach(x=>{ if(!tlIds.has(x.id)) server.timeline.unshift(x); });
+            ['repairCars','repairHistory'].forEach(k=>{
+              const ids = new Set((server[k]||[]).map(x=>x.id));
+              const snapIds = new Set(((lastSyncedSnapshot||{})[k]||[]).map(x=>x.id));
+              (state[k]||[]).forEach(x=>{ if(!ids.has(x.id) && !snapIds.has(x.id)) (server[k]=server[k]||[]).unshift(x); });
+            });
+            server.updatedAt = Date.now();
+            state = server;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {}
+            renderAll();
+          }
+        } catch(e) {}
         const res = await fetch(postUrl, {
           method: 'POST',
           body: JSON.stringify(state)
@@ -1120,9 +1149,13 @@
         const resJson = await res.json().catch(() => null);
         if (resJson && resJson.error) throw new Error(resJson.error);
         if (txt) txt.textContent = '동기화됨';
+        try { lastSyncedSnapshot = JSON.parse(JSON.stringify(state)); } catch(e) {}
+        syncPushing = false;
+        if (syncPushQueued) { syncPushQueued = false; syncToSheet(true); }
         if (!silent) showToast('구글 시트에 현재 상태를 저장했습니다.');
         return true;
       } catch (e) {
+        syncPushing = false;
         if (txt) txt.textContent = '오류';
         if (!silent) showToast('구글 시트 저장에 실패했습니다. URL과 권한을 확인해주세요.');
         return false;
@@ -1154,6 +1187,7 @@
             return true;
           }
           state = parsed;
+          try { lastSyncedSnapshot = JSON.parse(JSON.stringify(parsed)); } catch(e) {}
           try { localStorage.removeItem(STORAGE_KEY + '_backup'); localStorage.removeItem(STORAGE_KEY + '_backup_at'); } catch (e) {}
           sheetSyncReady = true;
           if (typeof ensureAuthUsersInState === 'function') ensureAuthUsersInState();
