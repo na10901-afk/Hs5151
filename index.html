@@ -1959,7 +1959,7 @@
       ];
       const repairHtml=groups.map(g=>{
         const cars=[];
-        const recsFor=(state.repairCars||[]).filter(r=>r.linkType===g.status&&!cars.some(v=>v.id===r.vehicleId));
+        const recsFor=(state.repairCars||[]).filter(r=>r.linkType===g.status&&!cars.some(v=>v.id===r.vehicleId)&&(!repairSearch||(r.carText+' '+(r.insurer||'')+' '+(r.rental||'')).toLowerCase().includes(repairSearch.toLowerCase())));
         return `<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
           <div class="p-3.5 border-b ${g.cls} flex items-center justify-between"><div><h3 class="text-sm font-extrabold">${g.title}</h3></div><span class="flex items-center gap-1.5"><span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-white/90">${cars.length+recsFor.length}대</span><button onclick="openRepairAdd('${g.status}')" class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-slate-900 text-white cursor-pointer">+ 차량추가</button></span></div>
           <div class="p-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
@@ -1974,7 +1974,7 @@
             </div></div>`).join('')+recsFor.map(r=>`<div class="p-3 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1"><div class="flex items-center justify-between"><span class="text-sm font-extrabold text-slate-900">${r.customPhoto?`<img src="${r.customPhoto}" onclick="viewRecPhotos('${r.id}')" class="inline-block w-12 h-10 object-cover rounded-lg mr-2 align-middle cursor-pointer" />`:''}${escapeHtml(r.carText)}</span><span class="text-base font-extrabold text-red-600">${escapeHtml((r.insurer||'')+(r.insuranceType||''))}</span><button onclick="deleteRepairCar('${r.id}')" class="text-slate-400 font-bold cursor-pointer">✕</button></div>${(()=>{const dv=(state.vehicles||[]).find(v=>v.id===r.vehicleId);return (r.rental?`<p class="text-xs text-slate-600 font-bold">렌트카: ${escapeHtml(r.rental)}</p>`:'')+(dv?`<p class="text-xs text-slate-600 font-bold">대차: ${escapeHtml(dv.name)} ${escapeHtml(dv.plate||'')}</p>`:'')+`<div class="flex items-center gap-1.5">${(r.repairPhotos||[])[0]?`<img src="${r.repairPhotos[0]}" onclick="viewRecPhotos('${r.id}')" class="w-14 h-11 object-cover rounded-lg border border-slate-200 cursor-pointer" />`:''}<label class="px-2 py-1 rounded-lg bg-white border border-slate-300 text-[11px] font-extrabold cursor-pointer">📷 사진입력<input type="file" accept="image/*" class="hidden" onchange="addRecPhoto('${r.id}',this)" /></label><span class="text-[11px] text-slate-400">${(r.repairPhotos||[]).length}장</span></div>`;})()}${repairProgressHtml(r.inDate,r.dueDate)}<div class="flex gap-1"><input type="date" value="${r.inDate||''}" onchange="setRecRepairDates('${r.id}',this.value,'')" class="flex-1 min-w-0 text-[11px] border border-slate-300 rounded-lg px-1 py-1 bg-white" /><input type="date" value="${r.dueDate||''}" onchange="setRecRepairDates('${r.id}','',this.value)" class="flex-1 min-w-0 text-[11px] border border-slate-300 rounded-lg px-1 py-1 bg-white" /></div><div class="flex gap-1">${['대기중','판금','도장','출고'].map(s=>`<button onclick="setRecRepairStatus('${r.id}','${s}')" class="px-2 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer ${(r.repairStatus||'대기중')===s?'bg-slate-900 text-white':'bg-white border border-slate-300 text-slate-600'}">${s}</button>`).join('')}</div></div>`).join(''):'<p class="text-xs text-slate-400 text-center py-6">해당 차량이 없습니다.</p>'}
           </div></div>`;
       }).join('');
-      document.getElementById('zonesBoard').innerHTML=repairHtml;
+      document.getElementById('zonesBoard').innerHTML=`<div class="mb-2.5"><input id="repairSearchInput" type="search" value="${escapeHtml(repairSearch)}" placeholder="🔍 차번호·차종·보험사·렌트카 검색" oninput="repairSearch=this.value;renderZones();const el=document.getElementById('repairSearchInput');el.focus();el.setSelectionRange(el.value.length,el.value.length);" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5 bg-white" /></div>`+repairHtml;
     }
 
     function renderConsumables() {
@@ -2538,7 +2538,7 @@ function doPost(e) {
         </div>`;
     }
 
-    let boardMonthOffset=0; let boardSelDate=TODAY_STR;
+    let repairSearch=''; let boardMonthOffset=0; let boardSelDate=TODAY_STR;
     function renderBoard() {
       if (!Array.isArray(state.boardNotices)) state.boardNotices = [];
       if (!Array.isArray(state.boardChat)) state.boardChat = [];
