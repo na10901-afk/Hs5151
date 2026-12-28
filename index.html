@@ -1122,7 +1122,7 @@
         // 다른 기기가 먼저 저장했으면 통째로 덮지 않고 차량별로 합친다
         try {
           const gres = await fetch(postUrl);
-          const server = await gres.json().catch(() => null);
+          let server = await gres.json().catch(() => null); if(server && server.state) server = server.state;
           if (server && Array.isArray(server.vehicles) && lastSyncedSnapshot && server.updatedAt && lastSyncedSnapshot.updatedAt && server.updatedAt > lastSyncedSnapshot.updatedAt) {
             const snapById = {}; (lastSyncedSnapshot.vehicles||[]).forEach(v=>snapById[v.id]=JSON.stringify(v));
             const localById = {}; (state.vehicles||[]).forEach(v=>localById[v.id]=v);
@@ -1174,7 +1174,7 @@
         const getUrl = accessKey ? `${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(accessKey)}` : url;
         const res = await fetch(getUrl);
         if (!res.ok) throw new Error('HTTP ' + res.status);
-        const parsed = await res.json();
+        let parsed = await res.json(); if(parsed && parsed.state) parsed = parsed.state;
         if (parsed && parsed.error) throw new Error(parsed.error);
         if (parsed && Array.isArray(parsed.vehicles) && parsed.vehicles.length > 0) {
           if (state.updatedAt && (!parsed.updatedAt || parsed.updatedAt < state.updatedAt)) {
