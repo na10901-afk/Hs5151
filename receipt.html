@@ -1,0 +1,52 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>영수증 입력</title>
+<style>
+body{font-family:sans-serif;margin:0;background:#f1f5f9;padding:16px}
+.card{background:#fff;border-radius:16px;padding:16px;max-width:480px;margin:0 auto 16px}
+label{display:block;font-weight:700;margin:12px 0 4px}
+input{width:100%;box-sizing:border-box;padding:12px;font-size:18px;border:1px solid #cbd5e1;border-radius:10px}
+button{width:100%;padding:16px;font-size:18px;font-weight:800;border:0;border-radius:12px;background:#0f172a;color:#fff;margin-top:16px}
+#receipt{background:#fff;width:72mm;margin:0 auto;padding:4mm;font-family:monospace;color:#000}
+#receipt h2{text-align:center;margin:4px 0}
+.row{display:flex;justify-content:space-between;padding:3px 0}
+.line{border-top:1px dashed #000;margin:8px 0}
+.big{font-size:20px;font-weight:800}
+@media print{body{background:#fff;padding:0}.card{display:none}#receipt{width:72mm;margin:0}}
+@page{size:80mm auto;margin:0}
+</style></head><body>
+<div class="card">
+<h2>영수증 입력</h2>
+<label>회사명</label><input id="company" value="흥성자동차정비">
+<label>차량번호</label><input id="car" placeholder="예: 12가3456">
+<label>공임 (원)</label><input id="labor" type="number" inputmode="numeric" placeholder="0">
+<label>부품 (원)</label><input id="parts" type="number" inputmode="numeric" placeholder="0">
+<label>면책금 (원)</label><input id="deduct" type="number" inputmode="numeric" placeholder="0">
+<label>계좌번호</label><input id="account" placeholder="은행 계좌번호">
+<label>전화번호</label><input id="phone" placeholder="전화번호">
+<button onclick="window.print()">인쇄하기</button>
+</div>
+<div id="receipt"></div>
+<script>
+const fmt=n=>Number(n||0).toLocaleString('ko-KR')+'원';
+function draw(){
+ const labor=+document.getElementById('labor').value||0, parts=+document.getElementById('parts').value||0, ded=+document.getElementById('deduct').value||0;
+ const total=labor+parts, pay=total-ded;
+ const now=new Date(), date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0')+' '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+ document.getElementById('receipt').innerHTML=
+ `<h2>${company.value}</h2><div style="text-align:center">${date}</div>`+
+ (car.value?`<div class="row"><span>차량번호</span><b>${car.value}</b></div>`:'')+
+ `<div class="line"></div>
+ <div class="row"><span>공임</span><span>${fmt(labor)}</span></div>
+ <div class="row"><span>부품</span><span>${fmt(parts)}</span></div>
+ <div class="line"></div>
+ <div class="row big"><span>총견적</span><span>${fmt(total)}</span></div>
+ <div class="row"><span>면책금</span><span>${fmt(ded)}</span></div>
+ <div class="line"></div>
+ <div class="row big"><span>결재금액</span><span>${fmt(pay)}</span></div>
+ <div class="line"></div>`+
+ (account.value?`<div>계좌: ${account.value}</div>`:'')+
+ (phone.value?`<div>전화: ${phone.value}</div>`:'')+
+ `<div style="text-align:center;margin-top:10px">감사합니다</div>`;
+}
+document.querySelectorAll('input').forEach(i=>i.addEventListener('input',draw));draw();
+</script></body></html>
