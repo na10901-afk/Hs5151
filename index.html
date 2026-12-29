@@ -1926,7 +1926,7 @@
       const catRank=c=>c==='중요보험사'?0:c==='기타보험사'?2:1;
       const recs=Array.isArray(state.repairCars)?state.repairCars:[];
       const linkedIds=new Set(recs.map(r=>r.vehicleId).filter(Boolean));
-      const fromRecs=recs.map(r=>{const v=(state.vehicles||[]).find(x=>x.id===r.vehicleId);return {rec:r,v,carText:r.carText,category:r.category||'일반수리',insurer:r.insurer||'',due:r.dueDate,inDate:r.inDate,phone:r.phone};});
+      const fromRecs=[...recs].sort((a,b)=>String(a.dueDate||'9999-99-99').localeCompare(String(b.dueDate||'9999-99-99'))).map(r=>{const v=(state.vehicles||[]).find(x=>x.id===r.vehicleId);return {rec:r,v,carText:r.carText,category:r.category||'일반수리',insurer:r.insurer||'',due:r.dueDate,inDate:r.inDate,phone:r.phone};});
       const fromVehicles=(state.vehicles||[]).filter(v=>!linkedIds.has(v.id)&&((v.status==='lent_out'&&v.customerName)||(v.status==='parked_outside'&&(v.customerCar||v.repairDue))))
         .map(v=>({rec:null,v,carText:v.status==='lent_out'?v.customerName:(v.customerCar||'수리차'),category:v.repairCategory||'일반수리',insurer:v.repairInsurer||'',due:v.status==='lent_out'?v.expectedReturn:v.repairDue,inDate:(v.sinceTime||'').slice(0,10),phone:v.customerPhone||''}));
       const repairs=[...fromRecs,...fromVehicles].sort((a,b)=>catRank(a.category)-catRank(b.category)||String(a.due||'9999-99-99').localeCompare(String(b.due||'9999-99-99')));
