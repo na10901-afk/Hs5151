@@ -1130,7 +1130,10 @@
               const lv = localById[sv.id];
               return (lv && JSON.stringify(lv) !== snapById[sv.id]) ? lv : sv;
             });
-            const tlIds = new Set((server.timeline||[]).map(x=>x.id));
+            const tlSnap = {}; ((lastSyncedSnapshot||{}).timeline||[]).forEach(x=>tlSnap[x.id]=JSON.stringify(x));
+            const tlLocal = {}; (state.timeline||[]).forEach(x=>tlLocal[x.id]=x);
+            server.timeline = (server.timeline||[]).map(sx => { const lx = tlLocal[sx.id]; return (lx && JSON.stringify(lx) !== tlSnap[sx.id]) ? lx : sx; });
+            const tlIds = new Set(server.timeline.map(x=>x.id));
             (state.timeline||[]).forEach(x=>{ if(!tlIds.has(x.id)) server.timeline.unshift(x); });
             ['repairCars','repairHistory'].forEach(k=>{
               const ids = new Set((server[k]||[]).map(x=>x.id));
