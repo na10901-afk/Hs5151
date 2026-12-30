@@ -2911,7 +2911,7 @@ function doPost(e) {
 
       const sinceEl = document.getElementById('stSinceTime');
       const retEl = document.getElementById('stReturnedAt');
-      if (sinceEl && retEl) sinceEl.addEventListener('change', () => { if (sinceEl.value && retEl.value && sinceEl.value < retEl.value) retEl.value = sinceEl.value; });
+      if (sinceEl && retEl) { const syncRet = () => { if (sinceEl.value && retEl.value && retEl.value > sinceEl.value) retEl.value = sinceEl.value; }; sinceEl.addEventListener('change', syncRet); sinceEl.addEventListener('input', syncRet); }
       document.getElementById('statusForm').addEventListener('submit', (e) => {
         e.preventDefault();
         car = state.vehicles.find(v => v.id === car.id) || car;
