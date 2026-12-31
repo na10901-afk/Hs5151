@@ -1594,6 +1594,20 @@
       if (item && (item.note || '').startsWith('반납예정')) item.note = memo;
     }
 
+    function autoRepairOut(vehicleId){
+      const r=(state.repairCars||[]).find(x=>x.vehicleId===vehicleId); if(!r)return;
+      if(!Array.isArray(state.repairHistory))state.repairHistory=[];
+      const dv=(state.vehicles||[]).find(v=>v.id===vehicleId);
+      const days=r.inDate?Math.max(1,bizDays(r.inDate,TODAY_STR)):0;
+      const sd=r.repairStartDate||''; const pd=r.paintStartDate||'';
+      const waitDays=((r.waitStartAt||r.inDate)&&sd)?bizDays((r.waitStartAt||r.inDate).slice(0,10),prevDay(sd)):null;
+      const repairDays=(sd&&pd)?bizDays(sd,prevDay(pd)):(sd?Math.max(1,bizDays(sd,TODAY_STR)):null);
+      const ad=r.assemblyStartDate||'';
+      const paintDays=pd?(ad?bizDays(pd,prevDay(ad)):Math.max(1,bizDays(pd,TODAY_STR))):null;
+      const assemblyDays=ad?Math.max(1,bizDays(ad,TODAY_STR)):null;
+      state.repairHistory.unshift({id:'rh-'+Date.now(),carText:r.carText,daecha:dv?(dv.name+' '+(dv.plate||'')):'',insurer:(r.insurer||'')+(r.insuranceType||''),inDate:r.inDate||'',startDate:sd,outDate:TODAY_STR,days,waitDays,repairDays,paintDays,assemblyDays,paintExtraMinutes:r.paintExtraMinutes||0,assemblyMinutes:r.assemblyMinutes||0});
+      state.repairCars=state.repairCars.filter(x=>x.id!==r.id);
+    }
     function returnVehicle(carId, forcePicker) {
       const car = state.vehicles.find(v => v.id === carId);
       if (!car || !['lent_out','parked_outside'].includes(car.status)) return;
@@ -1626,7 +1640,7 @@
         live.locationNote = '이동'; live.updatedBy = state.currentStaff;
         applyReturnMemo(live, live.memo);
         live.memo = live.shopMemo || ''; live.parkingPhotos = [];
-        state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: live.id, type: 'in_shop', timestamp: now, location: live.locationNote, customer, staff: state.currentStaff, note: '선반납' });
+        state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: live.id, type: 'in_shop', timestamp: now, location: live.locationNote, customer, staff: state.currentStaff, note: '선반납' }); autoRepairOut(live.id);
         saveState(); renderAll();
         showToast('선반납 처리했습니다. 반납시간은 30분 뒤로 잡혔어요.');
         if (phone) window.location.href = 'tel:' + phone.replace(/[^0-9+]/g, '');
@@ -1676,7 +1690,7 @@
           applyReturnMemo(live, live.memo);
           live.memo = live.shopMemo || '';
           live.parkingPhotos = [];
-          state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: live.id, type: 'in_shop', timestamp: now, location: live.locationNote, customer, staff: state.currentStaff, note: '반납' });
+          state.timeline.unshift({ id: 'tl-' + Date.now(), vehicleId: live.id, type: 'in_shop', timestamp: now, location: live.locationNote, customer, staff: state.currentStaff, note: '반납' }); autoRepairOut(live.id);
           closeModal();
           saveState();
           renderAll();
@@ -2966,6 +2980,7 @@ function doPost(e) {
           return;
         }
 
+        const prevStatus = car.status;
         if (car.status !== targetStatus) car.reserved = false;
         if (car.status === 'in_shop' && targetStatus !== 'in_shop' && car.memo && !car.memo.startsWith('반납예정')) car.shopMemo = car.memo;
         car.status = targetStatus;
@@ -3015,6 +3030,7 @@ function doPost(e) {
           note: memo || (targetStatus === 'lent_out' && car.expectedReturn ? `반납예정 ${formatDateOnly(car.expectedReturn)}` : '')
         });
 
+        if (prevStatus === 'lent_out' && targetStatus === 'in_shop') autoRepairOut(car.id);
         saveState();
         closeModal();
         renderAll();
