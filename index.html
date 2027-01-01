@@ -2536,6 +2536,7 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
 }`;
 
+    function setHistTime(id,field,val){const h=(state.repairHistory||[]).find(x=>x.id===id);if(!h)return;h[field]=val.trim();saveState();showToast('저장했어요.');}
     function renderShareView() {
       const hist=Array.isArray(state.repairHistory)?state.repairHistory:[];
       const byMonth={};
@@ -2547,7 +2548,8 @@ function doPost(e) {
           <div class="font-extrabold text-slate-900">${label} <span class="text-xs font-medium text-slate-500">${byMonth[m].length}대</span></div>
           ${byMonth[m].map(h=>`<div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
             <div class="flex items-center justify-between gap-2"><span class="font-extrabold text-slate-900">${escapeHtml(h.carText||'')}</span><span class="text-[11px] font-extrabold text-red-600">${escapeHtml(h.insurer||'')}</span></div>
-            <div class="text-sm text-slate-600">입고 ${h.inDate?formatDateOnly(h.inDate):'-'} → 출고 ${h.outDate?formatDateOnly(h.outDate):'-'} · <b class="text-emerald-700">${h.waitDays!=null&&h.repairDays!=null?`대기 ${h.waitDays}일 · 판금 ${h.repairDays}일${h.paintDays!=null?` · 도장 ${h.paintDays}일${h.paintExtraMinutes?`(+${h.paintExtraMinutes}분)`:''}`:''}${h.assemblyDays!=null?` · 조립 ${h.assemblyDays}일${h.assemblyMinutes?`(${h.assemblyMinutes}분)`:''}`:(h.assemblyMinutes?` · 조립 ${h.assemblyMinutes}분`:'')} (총 ${h.inDate&&h.outDate?bizDays(h.inDate,h.outDate):(h.days||'-')}일)`:`수리기간 ${h.inDate&&h.outDate?bizDays(h.inDate,h.outDate):(h.days||'-')}일`}</b>${h.daecha?' · 대차: '+escapeHtml(h.daecha):''}</div>
+            <div class="text-sm text-slate-600">입고 ${h.inDate?formatDateOnly(h.inDate):'-'} → 출고 ${h.outDate?formatDateOnly(h.outDate):'-'} · <b class="text-emerald-700">수리기간 ${h.inDate&&h.outDate?bizDays(h.inDate,h.outDate):(h.days||'-')}일</b>${h.daecha?' · 대차: '+escapeHtml(h.daecha):''}</div>
+            <div class="flex items-center gap-1.5 text-sm mt-1"><span class="font-bold text-slate-700">판금시간</span><input type="text" value="${escapeHtml(h.repairTimeText!=null?h.repairTimeText:(h.repairDays!=null?h.repairDays+'일':''))}" placeholder="예: 2일" onchange="setHistTime('${h.id}','repairTimeText',this.value)" class="w-24 border border-slate-300 rounded-lg px-2 py-1 bg-white text-sm" /><span class="font-bold text-slate-700">도장시간</span><input type="text" value="${escapeHtml(h.paintTimeText!=null?h.paintTimeText:(h.paintDays!=null?h.paintDays+'일':''))}" placeholder="예: 1일" onchange="setHistTime('${h.id}','paintTimeText',this.value)" class="w-24 border border-slate-300 rounded-lg px-2 py-1 bg-white text-sm" /></div></div>
           </div>`).join('')}
         </div>`;
       }).join(''):'<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs text-sm text-slate-500">아직 출고된 수리차가 없어요. 수리현황에서 출고를 누르면 여기로 와요.</div>';
